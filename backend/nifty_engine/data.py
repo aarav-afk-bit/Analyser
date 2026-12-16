@@ -2,6 +2,9 @@
 Market data providers.
 
 * YahooProvider   — live/EOD data through yfinance (NIFTY 50, India VIX, global cues).
+                    Every successful download is cached on disk; when Yahoo fails
+                    (rate limits, blocked cloud IPs) the last good copy is served
+                    with a loud staleness warning instead of failing the analysis.
 * CSVProvider     — your own OHLCV exports (e.g. from your broker or NSE).
 * synthetic_market — a regime-switching, GARCH-style simulated market used for
                      tests and offline demos. Its output is always flagged
@@ -18,8 +21,11 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import os
 import re
+import tempfile
 import time
+from pathlib import Path
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -53,6 +59,7 @@ class MarketData:
     is_synthetic: bool = False
     fetched_at: dt.datetime = field(default_factory=ist_now)
     notes: list[str] = field(default_factory=list)
+    stale: list[str] = field(default_factory=list)   # series served from the on-disk cache, with how old
 
     @property
     def last_date(self) -> dt.date:
@@ -106,10 +113,49 @@ def _clean_series(s: pd.Series) -> pd.Series:
 
 # ── Yahoo ───────────────────────────────────────────────────────────────────
 
+def default_cache_dir() -> Path:
+    """NIFTY_DATA_CACHE, else a folder in the system temp directory (survives between requests on one host)."""
+    return Path(os.environ.get("NIFTY_DATA_CACHE") or Path(tempfile.gettempdir()) / "nifty_engine_cache")
+
+
+def _cache_path(cache_dir: Path, symbol: str) -> Path:
+    return cache_dir / (re.sub(r"[^A-Za-z0-9]+", "_", symbol).strip("_") + ".csv")
+
+
+def save_cached(cache_dir: Path, symbol: str, df: pd.DataFrame) -> None:
+    """Write atomically, so a crash mid-write never leaves a truncated cache file behind."""
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        path = _cache_path(cache_dir, symbol)
+        tmp = path.with_suffix(".tmp")
+        df.to_csv(tmp)
+        os.replace(tmp, path)
+    except OSError:
+        pass                                    # a read-only disk must not break a live analysis
+
+
+def load_cached(cache_dir: Path, symbol: str, max_age_days: float) -> tuple[pd.DataFrame, dt.datetime] | None:
+    path = _cache_path(cache_dir, symbol)
+    if not path.exists():
+        return None
+    saved = dt.datetime.fromtimestamp(path.stat().st_mtime, tz=dt.timezone.utc).astimezone(IST)
+    if (ist_now() - saved).total_seconds() > max_age_days * 86400:
+        return None
+    try:
+        df = clean_ohlcv(pd.read_csv(path, index_col=0, parse_dates=True))
+    except (OSError, ValueError):
+        return None
+    return (df, saved) if len(df) else None
+
+
 class YahooProvider:
-    def __init__(self, years: int = 8, attempts: int = 3):
+    def __init__(self, years: int = 8, attempts: int = 3, cache_dir: str | Path | None = None,
+                 max_cache_age_days: float = 10.0):
         self.years = years
         self.attempts = attempts
+        self.cache_dir = Path(cache_dir) if cache_dir else default_cache_dir()
+        self.max_cache_age_days = max_cache_age_days
+        self.stale: list[str] = []
         self._session = None
         try:  # Yahoo blocks datacenter IPs unless requests look like a browser.
             from curl_cffi import requests as curl_requests
@@ -131,10 +177,19 @@ class YahooProvider:
                 df = yf.download(symbol, **kwargs)
                 if df is None or df.empty:
                     raise ValueError(f"no data for {symbol}")
+                save_cached(self.cache_dir, symbol, clean_ohlcv(df))
                 return df
             except Exception as e:  # rate limits / transient errors
                 last_err = e
-                time.sleep(2 * (i + 1))
+                if i + 1 < self.attempts:
+                    time.sleep(2 * (i + 1))
+        cached = load_cached(self.cache_dir, symbol, self.max_cache_age_days)
+        if cached is not None:
+            df, saved = cached
+            self.stale.append(f"{symbol}: Yahoo download failed ({str(last_err)[:120]}), so the copy saved "
+                              f"{saved:%Y-%m-%d %H:%M} IST is used (last bar {df.index[-1].date()}). Anything after "
+                              "that bar is missing from this analysis.")
+            return df
         raise RuntimeError(f"Yahoo download failed for {symbol}: {last_err}")
 
     def fetch(self, include_globals: bool = True) -> MarketData:
@@ -274,7 +329,10 @@ def load_market(source: str = "yahoo", years: int = 8, seed: int = 7, nifty_csv=
         if not nifty_csv:
             raise ValueError("source=csv needs nifty_csv")
         return CSVProvider(nifty_csv, vix_csv).fetch()
-    return YahooProvider(years=years).fetch()
+    prov = YahooProvider(years=years)
+    md = prov.fetch()
+    md.stale = list(prov.stale)
+    return md
 
 
 # ── Option chains ───────────────────────────────────────────────────────────

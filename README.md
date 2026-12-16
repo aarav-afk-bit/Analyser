@@ -264,6 +264,12 @@ Open `http://localhost:3000`, type a ticker (e.g. `AAPL`, `TCS.NS`), hit Analyse
 - There's a 5-minute in-memory cache on the backend so repeat lookups of the
   same ticker are instant; it's per-instance, so if you scale to multiple
   server instances you'd want to swap it for Redis.
+- The NIFTY engine keeps the last good Yahoo download of every series on disk
+  (`NIFTY_DATA_CACHE`, default: a folder in the system temp directory). If Yahoo
+  fails, which happens on cloud IPs, a copy up to 10 days old is used. The note and
+  the page then open with a **STALE DATA** warning naming the last bar. On Render's
+  free plan the disk is wiped on every deploy and restart, so the cache only
+  helps between requests on a running instance.
 
 ## Known limitations
 

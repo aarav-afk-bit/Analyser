@@ -751,6 +751,7 @@ def run_nifty_analysis(source: str = "yahoo", *, md: MarketData | None = None, n
             now = now.replace(tzinfo=IST)
         ctx = session_context(md, now, cal, spot=spot, mode=mode)
         md_fit = ctx["md_fit"]
+        ctx["warnings"][:0] = [f"STALE DATA — {s}" for s in md.stale]
 
         wf = live_forecast(md_fit, history=history, refit_every=refit_every, seed=0,
                            n_markov=cfg.model.markov_states, n_hmm=cfg.model.hmm_states,
@@ -794,7 +795,7 @@ def run_nifty_analysis(source: str = "yahoo", *, md: MarketData | None = None, n
         data = {
             "context": {k: v for k, v in ctx.items() if k not in ("md_fit", "now")} | {
                 "generated_at": now.isoformat(), "mode_label": ctx["mode"]},
-            "data": {"source": md.source, "is_synthetic": md.is_synthetic, "notes": md.notes,
+            "data": {"source": md.source, "is_synthetic": md.is_synthetic, "notes": md.notes, "stale": md.stale,
                      "bars": len(md.nifty), "first_date": md.nifty.index[0].date(), "last_date": md.last_date,
                      "has_vix": md.vix is not None, "globals": sorted(md.globals.keys())},
             "forecast": {k: v for k, v in fc.items() if k in ("session1", "session2", "gap", "notes")},
