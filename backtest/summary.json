@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-12-16 16:00 IST",
+  "generated_at": "2026-12-16 23:20 IST",
   "refit_every": 20,
   "warmup": 750,
   "data_note": "Yahoo Finance daily bars (realdata CSV cache); NIFTY 2007-09-17\u21922026-12-14 (4720 sessions), India VIX, S&P 500, Nasdaq, USD/INR, Brent. Prices are index levels (no dividends).",
@@ -1210,6 +1210,254 @@
    },
    "gap_follow_baseline_hit_rate": 0.497161,
    "gap_fill_variant_hit_rate": 0.49635
+  },
+  "robustness": {
+   "pesaran_timmermann": {
+    "eod_next_session": {
+     "n": 2464,
+     "hit_rate": 0.53612,
+     "chance_rate": 0.530537,
+     "stat": 0.844453,
+     "p_value": 0.199208
+    },
+    "pre_open_same_session": {
+     "n": 2464,
+     "hit_rate": 0.587256,
+     "chance_rate": 0.514396,
+     "stat": 7.763674,
+     "p_value": 0.0
+    },
+    "pre_open_open_to_close": {
+     "n": 2465,
+     "hit_rate": 0.520487,
+     "chance_rate": 0.516538,
+     "stat": 0.531383,
+     "p_value": 0.297577
+    },
+    "opening_gap": {
+     "n": 2465,
+     "hit_rate": 0.739554,
+     "chance_rate": 0.591309,
+     "stat": 18.774255,
+     "p_value": 0.0
+    }
+   },
+   "block_bootstrap": {
+    "eod_next_session": {
+     "n": 2466,
+     "block": 10,
+     "reps": 2000,
+     "excess_hit_vs_constant": {
+      "estimate": -0.004461,
+      "ci95": [
+       -0.019465,
+       0.008921
+      ],
+      "share_at_or_below_no_skill": 0.792
+     },
+     "auc": {
+      "estimate": 0.502784,
+      "ci95": [
+       0.477784,
+       0.524591
+      ],
+      "share_at_or_below_no_skill": 0.481
+     },
+     "brier_skill": {
+      "estimate": 0.002211,
+      "ci95": [
+       -0.00256,
+       0.009707
+      ],
+      "share_at_or_below_no_skill": 0.1345
+     }
+    },
+    "pre_open_same_session": {
+     "n": 2466,
+     "block": 10,
+     "reps": 2000,
+     "excess_hit_vs_constant": {
+      "estimate": 0.046634,
+      "ci95": [
+       0.022293,
+       0.070975
+      ],
+      "share_at_or_below_no_skill": 0.0005
+     },
+     "auc": {
+      "estimate": 0.609224,
+      "ci95": [
+       0.587773,
+       0.633026
+      ],
+      "share_at_or_below_no_skill": 0.0
+     },
+     "brier_skill": {
+      "estimate": 0.038609,
+      "ci95": [
+       0.02496,
+       0.056937
+      ],
+      "share_at_or_below_no_skill": 0.0
+     }
+    },
+    "pre_open_open_to_close": {
+     "n": 2466,
+     "block": 10,
+     "reps": 2000,
+     "excess_hit_vs_constant": {
+      "estimate": -0.004055,
+      "ci95": [
+       -0.019059,
+       0.010543
+      ],
+      "share_at_or_below_no_skill": 0.726
+     },
+     "auc": {
+      "estimate": 0.489901,
+      "ci95": [
+       0.46495,
+       0.510986
+      ],
+      "share_at_or_below_no_skill": 0.8315
+     },
+     "brier_skill": {
+      "estimate": -0.012624,
+      "ci95": [
+       -0.026469,
+       -0.003158
+      ],
+      "share_at_or_below_no_skill": 0.995
+     }
+    }
+   },
+   "models_holm": [
+    {
+     "model": "Markov chain (5-state)",
+     "ic": 0.056932,
+     "ic_t": 2.827156,
+     "p_raw": 0.004696,
+     "p_holm": 0.028178,
+     "significant_5pct_after_holm": true,
+     "direction": "right way"
+    },
+    {
+     "model": "Hidden Markov regimes (3-state)",
+     "ic": -0.024763,
+     "ic_t": -1.229706,
+     "p_raw": 0.218807,
+     "p_holm": 0.875229,
+     "significant_5pct_after_holm": false,
+     "direction": "wrong way"
+    },
+    {
+     "model": "GJR-GARCH-t drift",
+     "ic": -0.023335,
+     "ic_t": -1.158786,
+     "p_raw": 0.246544,
+     "p_holm": 0.875229,
+     "significant_5pct_after_holm": false,
+     "direction": "wrong way"
+    },
+    {
+     "model": "Kalman trend filter",
+     "ic": -0.01531,
+     "ic_t": -0.760268,
+     "p_raw": 0.447094,
+     "p_holm": 0.875229,
+     "significant_5pct_after_holm": false,
+     "direction": "wrong way"
+    },
+    {
+     "model": "AR(p) autoregression",
+     "ic": 0.036582,
+     "ic_t": 1.81664,
+     "p_raw": 0.069272,
+     "p_holm": 0.346362,
+     "significant_5pct_after_holm": false,
+     "direction": "right way"
+    },
+    {
+     "model": "Ridge logistic classifier",
+     "ic": 0.020898,
+     "ic_t": 1.037793,
+     "p_raw": 0.299367,
+     "p_holm": 0.875229,
+     "significant_5pct_after_holm": false,
+     "direction": "right way"
+    },
+    {
+     "model": "Technical composite (calibrated)",
+     "ic": -0.061997,
+     "ic_t": -3.078705,
+     "p_raw": 0.002079,
+     "p_holm": 0.014553,
+     "significant_5pct_after_holm": true,
+     "direction": "wrong way"
+    },
+    {
+     "model": "Mean reversion (calibrated)",
+     "ic": -0.071918,
+     "ic_t": -3.571361,
+     "p_raw": 0.000355,
+     "p_holm": 0.002841,
+     "significant_5pct_after_holm": true,
+     "direction": "wrong way"
+    },
+    {
+     "model": "Overnight global cues",
+     "ic": 0.229994,
+     "ic_t": 11.421214,
+     "p_raw": 0.0,
+     "p_holm": 0.0,
+     "significant_5pct_after_holm": true,
+     "direction": "right way"
+    }
+   ],
+   "vix_regimes": {
+    "cut_points_vix": [
+     13.45,
+     16.673333
+    ],
+    "rows": [
+     {
+      "regime": "Low VIX (< 13.4)",
+      "n": 821,
+      "always_up": 0.538368,
+      "eod_hit": 0.559074,
+      "eod_auc": 0.559558,
+      "coverage90": 0.909866,
+      "qlike": 1.364788,
+      "avg_abs_move_pct": 0.468638,
+      "pre_open_hit": 0.593179,
+      "pre_open_auc": 0.628261
+     },
+     {
+      "regime": "Mid VIX (13.4\u201316.7)",
+      "n": 823,
+      "always_up": 0.53949,
+      "eod_hit": 0.518834,
+      "eod_auc": 0.484228,
+      "coverage90": 0.895504,
+      "qlike": 1.457174,
+      "avg_abs_move_pct": 0.604693,
+      "pre_open_hit": 0.566221,
+      "pre_open_auc": 0.576868
+     },
+     {
+      "regime": "High VIX (\u2265 16.7)",
+      "n": 822,
+      "always_up": 0.542579,
+      "eod_hit": 0.529197,
+      "eod_auc": 0.465777,
+      "coverage90": 0.891727,
+      "qlike": 1.407041,
+      "avg_abs_move_pct": 0.994589,
+      "pre_open_hit": 0.600973,
+      "pre_open_auc": 0.628462
+     }
+    ]
+   }
   },
   "high_low": {
    "n": 2266,

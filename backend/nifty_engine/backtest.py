@@ -10,6 +10,8 @@ Point:       MAE of the median close vs random walk, Diebold-Mariano test.
 Volatility:  QLIKE and Mincer-Zarnowitz R² for each vol model.
 Per model:   information coefficient, hit rate, average meta-weight.
 Trading:     simple, cost-inclusive simulations — reported with baselines.
+Robustness:  Pesaran–Timmermann, block bootstrap, Holm-adjusted model tests,
+             VIX regimes (backtest_stats.py).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from .backtest_stats import rigour_block
 from .forecaster import QNAMES, QS
 from .models import DIRECTION_MODELS, MODEL_LABELS
 from .quant.black_scholes import bs_price
@@ -404,4 +407,5 @@ def full_evaluation(R: pd.DataFrame, F: pd.DataFrame) -> dict:
         okg = okp & np.isfinite(gf)
         res["pre_open_same_session"]["gap_fill_variant_hit_rate"] = float(
             (np.sign(gf[okg]) == np.sign(intr[okg])).mean())
+    res["robustness"] = rigour_block(R[ok1].reset_index(drop=True), res["models"])
     return res

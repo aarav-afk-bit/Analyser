@@ -1,6 +1,6 @@
 # NIFTY 50 Engine — 10-Year Walk-Forward Backtest
 
-*Generated 2026-12-16 16:00 IST from real NIFTY 50 daily data (Yahoo Finance `^NSEI`).*
+*Generated 2026-12-16 23:20 IST from real NIFTY 50 daily data (Yahoo Finance `^NSEI`).*
 
 ## How this test was run
 
@@ -333,7 +333,58 @@ IV = India VIX close (30-day index) used as ATM IV; 7 calendar days to expiry; h
 | …its long trades | 48 | 3.87 | 186 | 33.3% | -72 | 0.91 |
 | Always short (baseline) | 2466 | -3.63 | -8,962 | 64.8% | -832 | -1.17 |
 
-## 9. Limitations — read before trading
+## 9. Statistical robustness
+
+**Pesaran–Timmermann test.** Is the direction hit rate better than chance *given* how often the forecast says 'up' and how often the market rises? (One-sided; a raw hit rate above 50% can be pure base rate.)
+
+| Forecast | Days | Hit rate | Chance rate | PT statistic | p-value |
+|---|---|---|---|---|---|
+| EOD → next session | 2464 | 53.6% | 53.1% | 0.84 | 0.1992 |
+| Pre-open → same session | 2464 | 58.7% | 51.4% | 7.76 | <0.0001 |
+| Pre-open → open-to-close (intraday) | 2465 | 52.0% | 51.7% | 0.53 | 0.2976 |
+| Opening-gap direction | 2465 | 74.0% | 59.1% | 18.77 | <0.0001 |
+
+**Moving-block bootstrap** (2000 resamples of 10-session blocks, which keeps volatility clustering and serial dependence). 95% intervals; the last column is the share of resamples showing no skill (a one-sided p-value proxy).
+
+| Forecast | Metric | Estimate | 95% interval | Resamples with no skill |
+|---|---|---|---|---|
+| EOD → next session | Hit rate − best constant call | -0.4% | -1.9% to 0.9% | 79.2% |
+| EOD → next session | AUC | 0.503 | 0.478 to 0.525 | 48.1% |
+| EOD → next session | Brier skill | 0.2% | -0.3% to 1.0% | 13.5% |
+| Pre-open → same session | Hit rate − best constant call | 4.7% | 2.2% to 7.1% | 0.1% |
+| Pre-open → same session | AUC | 0.609 | 0.588 to 0.633 | 0.0% |
+| Pre-open → same session | Brier skill | 3.9% | 2.5% to 5.7% | 0.0% |
+| Pre-open → open-to-close (intraday) | Hit rate − best constant call | -0.4% | -1.9% to 1.1% | 72.6% |
+| Pre-open → open-to-close (intraday) | AUC | 0.490 | 0.465 to 0.511 | 83.2% |
+| Pre-open → open-to-close (intraday) | Brier skill | -1.3% | -2.6% to -0.3% | 99.5% |
+
+**Individual models after a multiple-testing correction.** Nine models are tested at once, so about one in eleven would look significant at 5% by luck. Holm–Bonferroni adjusts for that.
+
+| Model | IC | IC·√n | p (raw) | p (Holm) | Significant at 5% after Holm |
+|---|---|---|---|---|---|
+| Markov chain (5-state) | 0.057 | 2.83 | 0.0047 | 0.0282 | yes |
+| Hidden Markov regimes (3-state) | -0.025 | -1.23 | 0.2188 | 0.8752 | no |
+| GJR-GARCH-t drift | -0.023 | -1.16 | 0.2465 | 0.8752 | no |
+| Kalman trend filter | -0.015 | -0.76 | 0.4471 | 0.8752 | no |
+| AR(p) autoregression | 0.037 | 1.82 | 0.0693 | 0.3464 | no |
+| Ridge logistic classifier | 0.021 | 1.04 | 0.2994 | 0.8752 | no |
+| Technical composite (calibrated) | -0.062 | -3.08 | 0.0021 | 0.0146 | yes — **wrong way** (forecasts move opposite to outcomes) |
+| Mean reversion (calibrated) | -0.072 | -3.57 | 0.0004 | 0.0028 | yes — **wrong way** (forecasts move opposite to outcomes) |
+| Overnight global cues | 0.230 | 11.42 | <0.0001 | <0.0001 | yes |
+
+A wrong-way model gets zero weight in the meta-layer, which only uses positive trailing ICs. 'Overnight global cues' is the pre-open model and is scored here against the close-to-close move.
+
+**By volatility regime** (India VIX tercile at the forecast origin).
+
+| Regime | Days | Avg abs move | Always-up | EOD hit | EOD AUC | Pre-open hit | Pre-open AUC | 90% cov | QLIKE |
+|---|---|---|---|---|---|---|---|---|---|
+| Low VIX (< 13.4) | 821 | 0.47% | 53.8% | 55.9% | 0.560 | 59.3% | 0.628 | 91.0% | 1.365 |
+| Mid VIX (13.4–16.7) | 823 | 0.60% | 53.9% | 51.9% | 0.484 | 56.6% | 0.577 | 89.6% | 1.457 |
+| High VIX (≥ 16.7) | 822 | 0.99% | 54.3% | 52.9% | 0.466 | 60.1% | 0.628 | 89.2% | 1.407 |
+
+These splits are descriptive and were chosen after the fact, and each tercile has only ~820 days. A difference between regimes needs a fresh out-of-sample test before it is traded on.
+
+## 10. Limitations — read before trading
 
 - Index levels, not tradeable prices: futures basis, dividends, impact costs and slippage are approximated or ignored.
 - Historical option quotes are not available here, so the options test prices straddles with Black-Scholes at India VIX (a 30-day index). Real weekly ATM IVs, skew, bid-ask spreads and expiry-day effects differ.
