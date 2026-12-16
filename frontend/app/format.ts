@@ -36,3 +36,22 @@ export function fmtLarge(v: unknown): string {
   if (a >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
   return v.toFixed(2);
 }
+
+/** Index points with thousands separators, e.g. 25931.5 → "25,932". */
+export function pts(v: unknown, digits = 0): string {
+  if (!isNum(v)) return "N/A";
+  return v.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** Probability (fraction) as a percentage that never prints a misleading 0% / 100%. */
+export function prob(v: unknown, digits = 0): string {
+  if (!isNum(v)) return "N/A";
+  if (v < 0.005) return "<1%";
+  if (v > 0.995) return ">99%";
+  return `${(v * 100).toFixed(digits)}%`;
+}
+
+export function rupees(v: unknown): string {
+  if (!isNum(v)) return "N/A";
+  return `₹${Math.round(v).toLocaleString("en-IN")}`;
+}

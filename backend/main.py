@@ -1,22 +1,36 @@
 """
-FastAPI backend for the stock analyzer.
+FastAPI backend for the stock analyzer and the NIFTY 50 engine.
+
+  /api/analyze              single-stock analysis (original project)
+  /api/nifty                NIFTY 50 analyst note: forecast, Monte Carlo, options desk …
+  /api/nifty/backtest       the 10-year walk-forward backtest summary and report
+  /api/earnings-call        earnings-call transcript analyser
+  /api/management/*         Management Watch scoring
 
 Deploy this separately from the Next.js frontend (Render / Railway / Fly.io —
 NOT Vercel, since the walk-forward backtest can take longer than Vercel's
 serverless function timeout). See ../README.md for deployment steps.
 """
 
+import json
 import os
 import re
+import threading
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from analysis import run_analysis
+from nifty_engine.analyst import run_nifty_analysis
+from nifty_engine.earnings_call import analyze_transcript, to_markdown as transcript_markdown
+from nifty_engine.fundamental import load_constituents
+from nifty_engine.management import score_company, template as management_template, watchlist
+from nifty_engine.utils import to_jsonable
 
-app = FastAPI(title="Stock Analyzer API", version="1.0.0")
+app = FastAPI(title="Stock Analyzer API", version="1.1.0")
 
 # ── CORS ──────────────────────────────────────────────────────
 # Set FRONTEND_ORIGIN to your deployed Vercel URL in production, e.g.
@@ -90,3 +104,150 @@ def analyze(
 @app.get("/api/health")
 def health():
     return {"status": "healthy"}
+
+
+# ── NIFTY 50 engine ───────────────────────────────────────────
+
+BACKTEST_DIR = Path(__file__).resolve().parent.parent / "backtest"
+_NIFTY_CACHE: dict[str, tuple[float, dict]] = {}
+_NIFTY_LOCK = threading.Lock()
+MAX_TEXT = 600_000  # characters accepted for transcripts / option-chain CSVs
+
+
+class NiftyRequest(BaseModel):
+    source: str = Field("yahoo", pattern="^(yahoo|synthetic)$")
+    mode: str | None = Field(None, pattern="^(eod|pre_open|live)$")
+    spot: float | None = Field(None, gt=1000, lt=200000)
+    capital: float | None = Field(None, ge=10_000, le=1e10)
+    risk_pct: float | None = Field(None, gt=0, le=10)
+    max_lots: int | None = Field(None, ge=0, le=500)
+    pe: float | None = Field(None, gt=0, lt=200)
+    pb: float | None = Field(None, gt=0, lt=50)
+    dy: float | None = Field(None, ge=0, lt=20)
+    gsec: float | None = Field(None, gt=0, lt=30)
+    option_chain_csv: str | None = Field(None, max_length=MAX_TEXT)
+    fetch_chain: bool = False
+    constituents: bool = False
+    fresh: bool = False
+
+
+class NiftyResponse(BaseModel):
+    report_text: str
+    data: dict | None = None
+    error: str | None = None
+    cached: bool = False
+
+
+def _run_nifty(req: NiftyRequest) -> dict:
+    key = json.dumps(req.model_dump(exclude={"fresh"}), sort_keys=True)
+    ttl = 60 if req.mode == "live" or req.spot else 5 * 60
+    now = time.time()
+    hit = _NIFTY_CACHE.get(key)
+    if hit and not req.fresh and now - hit[0] < ttl:
+        return {**hit[1], "cached": True}
+    with _NIFTY_LOCK:  # one heavy run at a time; a queued identical request then hits the cache
+        hit = _NIFTY_CACHE.get(key)
+        if hit and not req.fresh and time.time() - hit[0] < ttl:
+            return {**hit[1], "cached": True}
+        out = run_nifty_analysis(
+            req.source, mode=req.mode, spot=req.spot, capital=req.capital, risk_pct=req.risk_pct,
+            max_lots=req.max_lots, pe=req.pe, pb=req.pb, dy=req.dy, gsec=req.gsec,
+            option_chain_csv=req.option_chain_csv, fetch_chain=req.fetch_chain,
+            include_constituents=req.constituents)
+        out.pop("trace", None)
+        result = {"report_text": out.get("report_text") or "", "data": out.get("data"), "error": out.get("error")}
+        if not result["error"]:
+            _NIFTY_CACHE[key] = (time.time(), result)
+        return {**result, "cached": False}
+
+
+@app.get("/api/nifty", response_model=NiftyResponse)
+def nifty_get(
+    source: str = Query("yahoo", pattern="^(yahoo|synthetic)$"),
+    mode: str | None = Query(None, pattern="^(eod|pre_open|live)$"),
+    spot: float | None = Query(None, gt=1000, lt=200000),
+    capital: float | None = Query(None, ge=10_000, le=1e10),
+    risk_pct: float | None = Query(None, gt=0, le=10),
+    max_lots: int | None = Query(None, ge=0, le=500),
+    pe: float | None = Query(None, gt=0, lt=200),
+    pb: float | None = Query(None, gt=0, lt=50),
+    dy: float | None = Query(None, ge=0, lt=20),
+    gsec: float | None = Query(None, gt=0, lt=30),
+    fetch_chain: bool = False,
+    constituents: bool = False,
+    fresh: bool = False,
+):
+    req = NiftyRequest(source=source, mode=mode, spot=spot, capital=capital, risk_pct=risk_pct, max_lots=max_lots,
+                       pe=pe, pb=pb, dy=dy, gsec=gsec, fetch_chain=fetch_chain, constituents=constituents,
+                       fresh=fresh)
+    return _run_nifty(req)
+
+
+@app.post("/api/nifty", response_model=NiftyResponse)
+def nifty_post(req: NiftyRequest):
+    """Same as GET, plus an uploaded NSE option-chain CSV (`option_chain_csv`)."""
+    return _run_nifty(req)
+
+
+@app.get("/api/nifty/backtest")
+def nifty_backtest():
+    """The 10-year walk-forward backtest: summary statistics and the full markdown report."""
+    try:
+        summary = json.loads((BACKTEST_DIR / "summary.json").read_text())
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail="No backtest found. Run: python -m scripts.run_backtest")
+    report = (BACKTEST_DIR / "BACKTEST_REPORT.md").read_text() if (BACKTEST_DIR / "BACKTEST_REPORT.md").exists() else ""
+    return {"summary": summary, "report_markdown": report}
+
+
+@app.get("/api/nifty/constituents")
+def nifty_constituents():
+    return load_constituents()
+
+
+# ── Earnings calls & Management Watch ─────────────────────────
+
+class TranscriptRequest(BaseModel):
+    text: str = Field(..., min_length=200, max_length=MAX_TEXT)
+    previous_text: str | None = Field(None, max_length=MAX_TEXT)
+    company: str | None = Field(None, max_length=120)
+    period: str | None = Field(None, max_length=40)
+
+
+@app.post("/api/earnings-call")
+def earnings_call(req: TranscriptRequest):
+    a = analyze_transcript(req.text, previous_text=req.previous_text, company=req.company, period=req.period)
+    if "error" in a:
+        raise HTTPException(status_code=422, detail=a["error"])
+    return {"analysis": to_jsonable(a, 4), "report_markdown": transcript_markdown(a)}
+
+
+class ManagementRequest(BaseModel):
+    record: dict
+    transcripts: list[dict] | None = Field(None, max_length=12)
+    asof: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class WatchlistRequest(BaseModel):
+    records: list[dict] = Field(..., max_length=100)
+
+
+@app.get("/api/management/template")
+def management_template_route():
+    return management_template()
+
+
+@app.post("/api/management/score")
+def management_score(req: ManagementRequest):
+    import datetime as _dt
+
+    for t in req.transcripts or []:
+        if len(str(t.get("text", ""))) > MAX_TEXT:
+            raise HTTPException(status_code=413, detail="Transcript too long")
+    asof = _dt.date.fromisoformat(req.asof) if req.asof else None
+    return to_jsonable(score_company(req.record, asof=asof, transcripts=req.transcripts), 4)
+
+
+@app.post("/api/management/watchlist")
+def management_watchlist(req: WatchlistRequest):
+    return to_jsonable(watchlist(req.records), 4)

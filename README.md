@@ -22,9 +22,141 @@ with a walk-forward backtest — now a web app instead of a notebook cell.
 Valuation signals are long-term and are kept **out of** the next-day direction verdict.
 
 ```
-├── backend/     FastAPI (Python) — the actual analysis engine, deploy to Render/Railway
-└── frontend/    Next.js (TypeScript) — the UI, deploy to Vercel
+├── backend/                 FastAPI (Python) — deploy to Render/Railway
+│   ├── analysis.py          the single-stock engine (Stock desk)
+│   ├── nifty_engine/        the NIFTY 50 analyst engine (see below)
+│   ├── scripts/run_backtest.py
+│   └── tests/               pytest suite
+├── backtest/                the 10-year NIFTY backtest: report, summary and every daily forecast
+└── frontend/                Next.js (TypeScript) — deploy to Vercel
 ```
+
+---
+
+## NIFTY 50 analyst engine
+
+A second desk for the index itself, built for options traders. It forecasts the **current or next session and
+the one after**, and turns that into option-strategy ideas sized to your capital. Alongside it sit an
+**earnings-call analyser**, a **Management Watch** governance scorer, and a **10-year walk-forward backtest**
+that shows how well all of this has actually worked.
+
+### Read this first: how accurate is it?
+
+Every number below comes from a strictly out-of-sample walk-forward test on real NIFTY data, covering
+2,466 sessions from 2016-12-14 to 2026-12-14. Nothing was tuned on these results. The full report, including
+every disclosed change, is in [`backtest/BACKTEST_REPORT.md`](backtest/BACKTEST_REPORT.md).
+
+| What | Result | Baseline | Verdict |
+|---|---|---|---|
+| Next-day direction, forecast after the close | 53.6% hit rate, AUC 0.503 | 54.0% for always saying "up" | **No edge** |
+| Same-day direction, forecast before the open (with US markets, USD/INR, Brent) | 58.7%, AUC 0.609 | 54.0% | Real, but most of it is the overnight gap |
+| …the tradeable part, open → close | 52.1%, AUC 0.490 | 52.5% for always saying "down" | **No edge** |
+| Opening-gap direction | 73.9% | – | Useful for pre-open positioning |
+| Close ranges (50 / 80 / 90%) | contained the close 48.7 / 79.3 / 89.9% of the time | target 50 / 80 / 90% | **Well calibrated** |
+| Volatility forecast (QLIKE, lower is better) | 1.431 calibrated blend | 1.491 India VIX, 1.461 GARCH, 1.460 HAR | Best QLIKE, though India VIX alone explains more of the day-to-day variation (R² 0.22 vs 0.18) |
+| Intraday high / low (80% band) | high 85.8%, low 81.2%, high−low range 67.3% | target 80% | The high band is too wide and the range band too narrow; treat them with care |
+| Long/short NIFTY on the direction call (after costs) | CAGR 3.9%, Sharpe 0.32 | buy and hold: CAGR 12.5%, Sharpe 0.72 | **Do not trade direction off this** |
+| Always selling a 1-day ATM straddle at VIX (model-priced) | −3.6 pts/trade, 65% win rate | – | The losing days are large |
+
+**What this means.** The engine does not predict tomorrow's direction better than a coin weighted toward "up".
+Its dependable output is the **size of the move**: calibrated ranges, a volatility forecast that beats India VIX
+alone, gap direction, and the probability of touching key levels. Those are the inputs option pricing needs.
+Use it to choose strikes, widths and position size. Do not use it to bet on direction.
+
+### What it does
+
+- **Forecasts (`eod`, `pre_open`, `live` modes, chosen from the IST clock):** median close, 50 / 80 / 90% ranges,
+  P(up), expected high and low for the next two sessions. Before the open it adds the expected gap from
+  overnight global markets. During the session it conditions on today's open, high, low and the current price.
+- **Quant engines:**
+  - Black-Scholes-Merton and Black-76 with Greeks and an implied-vol solver.
+  - GJR-GARCH(1,1) with Student-t errors, HAR-RV, and Parkinson, Garman-Klass, Rogers-Satchell and Yang-Zhang
+    realised vol.
+  - A 5-state Markov chain with a dependence test, and a 3-state hidden Markov model of regimes.
+  - Kalman trend, AR(p), ridge logistic regression, and calibrated technical and mean-reversion signals.
+  - Filtered-historical-simulation Monte Carlo, with GARCH-consistent paths and Brownian-bridge highs and lows,
+    plus Merton jumps.
+  - A walk-forward meta-layer that weights each model by its trailing out-of-sample skill (zero weight if the
+    skill is negative), shrinks the combination, and uses conformal quantiles for the ranges.
+- **Options desk:** builds and ranks 10 strategy types against the simulated distribution to expiry. It reports
+  EV after costs, probability of profit, breakevens, a payoff chart and an exit plan, and sizes positions from
+  your risk budget and quarter-Kelly. Lot size 65, weekly expiry on Tuesday, strike step 50 (all configurable).
+  Upload NSE's option-chain CSV for real premiums, OI, PCR and max pain. Without one, premiums are
+  Black-Scholes estimates from India VIX and are labelled as such.
+- **Technical analysis:** 19 rules covering trend, momentum, volatility, structure, volume and sentiment;
+  pivots, CPR, swing levels and candlestick patterns. Each level shows its Monte Carlo touch probability.
+- **Fundamental analysis:** index P/E, P/B and dividend-yield z-scores and the bond/earnings-yield gap (enter
+  the current values). There is also an optional scan of the 50 constituents' fundamentals and breadth.
+- **Earnings-call analyser (`/earnings`):**
+  - Finance word lists (Loughran-McDonald style) with negation handling.
+  - Separates prepared remarks from the Q&A; extracts guidance (raised, cut, maintained) and KPIs, including
+    ranges such as "13–15%".
+  - Scores tone by topic, flags red-flag language (auditor, pledges, write-offs…) and measures Q&A evasiveness.
+  - Gives a 0–100 confidence score and compares with last quarter.
+- **Management Watch (`/management`):** scores management on five pillars: guidance credibility, promoter
+  alignment and pledges, governance events (decayed with a 2-year half-life), capital allocation, and
+  communication. A recent severe event caps the grade. You enter the data from filings; a fictional template
+  shows the format. Nothing is fetched or invented about real companies.
+
+### Using it
+
+- **Web:** `/nifty` (desk), `/earnings`, `/management`, `/backtest`, all linked from the top navigation.
+- **API:**
+  - `GET|POST /api/nifty`: forecast and options desk.
+  - `GET /api/nifty/backtest`: the report.
+  - `GET /api/nifty/constituents`
+  - `POST /api/earnings-call`
+  - `GET /api/management/template`
+  - `POST /api/management/score`
+  - `POST /api/management/watchlist`
+- **CLI:**
+  ```bash
+  cd backend
+  python -m nifty_engine --capital 500000 --risk-pct 1 --chain-csv option-chain.csv
+  python -m nifty_engine --mode live --spot 25650      # during market hours
+  python -m nifty_engine --source synthetic             # offline demo on simulated data
+  ```
+- **Re-run the backtest** (about a minute; writes `backtest/`):
+  ```bash
+  cd backend && python -m scripts.run_backtest
+  ```
+- **Tests:**
+  ```bash
+  cd backend && pip install -r requirements-dev.txt && python -m pytest
+  ```
+
+**Data access.** Prices come from Yahoo Finance (`^NSEI`, `^INDIAVIX`, S&P 500, Nasdaq, USD/INR, Brent). The
+backend's host must be able to reach `query1.finance.yahoo.com`, `query2.finance.yahoo.com` and `fc.yahoo.com`.
+The live NSE option chain (`--fetch-chain`) is best effort, because nseindia.com often blocks servers. Uploading
+the CSV from NSE's option-chain page is the reliable route.
+
+**Configuration (environment variables):**
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `NIFTY_LOT_SIZE` | contract lot size | 65 |
+| `NIFTY_STRIKE_STEP` | strike interval | 50 |
+| `NIFTY_EXPIRY_WEEKDAY` | weekly expiry weekday (Mon=0) | 1 (Tuesday) |
+| `NIFTY_RISK_FREE` | risk-free rate, decimal | 0.055 |
+| `NIFTY_DIV_YIELD` | index dividend yield, decimal | 0.012 |
+| `NIFTY_HOLIDAYS` | extra NSE holidays, `YYYY-MM-DD,…` | none |
+
+NSE changes lot sizes and expiry days from time to time, so check these against NSE circulars. The calendar
+knows only the fixed-date holidays (26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec). Add the moving festival holidays
+through `NIFTY_HOLIDAYS`, otherwise expiry dates and session counts can be off by a day around them.
+
+**Position sizing is deliberately strict.** With the defaults (₹5 lakh capital, 1% risk per trade), one lot of
+most spreads risks more than the ₹5,000 budget, so the desk recommends **0 lots**. It also tells you the
+capital one lot would need. It will not round up to make a trade fit.
+
+**Limitations.**
+- Backtest prices are index levels, not tradeable futures or options.
+- There are no historical option quotes, so the options tests use Black-Scholes at India VIX.
+- Pre-open mode does not use GIFT Nifty or Asian markets.
+- Yahoo sometimes misses days: the desk warns when a bar is missing, as it did for 2026-12-15.
+
+**This is a research tool, not investment advice.** Options can lose 100% of the premium paid, and short options
+can lose far more than the credit received.
 
 **Why two services?** Vercel's serverless functions have a hard execution-time
 limit (10s on the free plan). The walk-forward backtest in your model runs the
