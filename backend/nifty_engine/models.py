@@ -19,7 +19,7 @@ Pre-open models (use overnight global cues: S&P 500, Nasdaq, USD/INR, Brent)
   global_cues     regression of the close-to-close move on overnight cues
   gap             regression of the opening gap on overnight cues
 Volatility models
-  GJR-GARCH(1,1)-t, HAR-RV, India VIX × variance-risk-premium ratio
+  GJR-GARCH(1,1)-t, HAR-RV-IV (HAR with India VIX implied variance), India VIX × VRP ratio
 """
 
 from __future__ import annotations
@@ -244,12 +244,15 @@ class ModelSuite:
                 best = {"p": p, "coef": coef, "t": tstat, "bic": bic}
         ar = best
 
-        Xl = F[LOGIT_FEATURES].to_numpy()[win]
+        # features with no history in this window (e.g. the VIX features when India VIX is unavailable)
+        # are left out instead of emptying the training set
+        lcols = [c for c in LOGIT_FEATURES if F[c].iloc[win].notna().mean() > 0.8]
+        Xl = F[lcols].to_numpy()[win]
         yl = (np.roll(F["r"].to_numpy(), -1)[win] > 0).astype(float)
         ok = np.all(np.isfinite(Xl), axis=1) & np.isfinite(np.roll(F["r"].to_numpy(), -1)[win])
         mu_, sd_ = Xl[ok].mean(0), Xl[ok].std(0) + 1e-9
         w = fit_logistic((Xl[ok] - mu_) / sd_, yl[ok], lam=20.0)
-        logistic = {"w": w, "mu": mu_, "sd": sd_}
+        logistic = {"w": w, "mu": mu_, "sd": sd_, "cols": lcols}
 
         def calibrated(col):
             x = F[col].to_numpy()[win][:, None]
@@ -285,14 +288,23 @@ class ModelSuite:
         return fm
 
     @staticmethod
-    def _fit_har(F: pd.DataFrame, end: int) -> dict:
+    def _har_design(F: pd.DataFrame, with_iv: bool) -> np.ndarray:
         rv = F["rv"].clip(lower=1e-10)
-        lrv = np.log(rv)
-        X = pd.concat([lrv, np.log(rv.rolling(5).mean()), np.log(rv.rolling(22).mean())], axis=1).to_numpy()
-        y = np.roll(lrv.to_numpy(), -1)
+        cols = [np.log(rv), np.log(rv.rolling(5).mean()), np.log(rv.rolling(22).mean())]
+        if with_iv:  # implied daily variance from India VIX, known at the close of t
+            cols.append(np.log((F["vix"] / 100) ** 2 / TD))
+        return pd.concat(cols, axis=1).to_numpy()
+
+    @classmethod
+    def _fit_har(cls, F: pd.DataFrame, end: int) -> dict:
+        """HAR-RV in logs; HAR-RV-IV (adds log implied variance from India VIX) when VIX history exists.
+        Adding implied variance to HAR is the standard extension (Busch, Christensen & Nielsen 2011)."""
         win = slice(max(30, end - 1500), end)
-        coef, _, sd, _ = ridge_ols(X[win], y[win], lam=0.0)
-        return {"coef": coef, "resid_var": sd ** 2}
+        y = np.roll(np.log(F["rv"].clip(lower=1e-10)).to_numpy(), -1)
+        with_iv = bool(F["vix"].iloc[win].notna().sum() >= 500)
+        X = cls._har_design(F, with_iv)
+        coef, tstat, sd, _ = ridge_ols(X[win], y[win], lam=0.0)
+        return {"coef": coef, "resid_var": sd ** 2, "with_iv": with_iv, "t": tstat}
 
     @staticmethod
     def _vrp(F: pd.DataFrame, end: int, h: int = 21) -> float:
@@ -337,7 +349,7 @@ class ModelSuite:
         lags = np.array([z[t - k] for k in range(p)])
         out["ar"] = float(coef[0] + coef[1:] @ np.nan_to_num(lags))
 
-        x = F[LOGIT_FEATURES].to_numpy()[t]
+        x = F[fm.logistic["cols"]].to_numpy()[t]
         if np.all(np.isfinite(x)):
             lg = fm.logistic
             pu = 1 / (1 + np.exp(-(lg["w"][0] + lg["w"][1:] @ ((x - lg["mu"]) / lg["sd"]))))
@@ -378,7 +390,13 @@ class ModelSuite:
     @staticmethod
     def har_next(F: pd.DataFrame, t: int, fm: FittedModels) -> float:
         rv = F["rv"].clip(lower=1e-10).to_numpy()
-        x = np.array([1.0, np.log(rv[t]), np.log(np.nanmean(rv[t - 4:t + 1])), np.log(np.nanmean(rv[t - 21:t + 1]))])
+        x = [1.0, np.log(rv[t]), np.log(np.nanmean(rv[t - 4:t + 1])), np.log(np.nanmean(rv[t - 21:t + 1]))]
+        if fm.har.get("with_iv"):
+            vix = F["vix"].to_numpy()[t]
+            if not np.isfinite(vix) or vix <= 0:
+                return float("nan")          # the blend then falls back to GARCH and VIX
+            x.append(np.log((vix / 100) ** 2 / TD))
+        x = np.array(x)
         if not np.all(np.isfinite(x)):
             return float("nan")
         return float(np.sqrt(np.exp(x @ fm.har["coef"] + 0.5 * fm.har["resid_var"])))

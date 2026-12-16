@@ -342,7 +342,7 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
                           "vix": safe_float(L.get("w_vix"))},
         "calibration_kappa": kappa,
         "components_ann_pct": {"GJR-GARCH-t": 100 * safe_float(L.get("sig_garch")) * math.sqrt(TD),
-                               "HAR-RV": 100 * safe_float(L.get("sig_har")) * math.sqrt(TD),
+                               "HAR-RV-IV": 100 * safe_float(L.get("sig_har")) * math.sqrt(TD),
                                "India VIX × VRP": 100 * safe_float(L.get("sig_vix")) * math.sqrt(TD),
                                "India VIX (raw)": 100 * safe_float(L.get("sig_vix_raw")) * math.sqrt(TD)},
         "garch": {**g.params(), "persistence": g.persistence, "half_life_days": g.half_life,
