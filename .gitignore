@@ -1,0 +1,11 @@
+# Frontend build output & dependencies
+node_modules/
+.next/
+*.tsbuildinfo
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.env

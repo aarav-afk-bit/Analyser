@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: stock-analyzer-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: FRONTEND_ORIGIN
+        value: "*"          # tighten to your Vercel URL after first deploy
+      - key: NEWS_API_KEY
+        sync: false          # set this in the Render dashboard, don't commit it
