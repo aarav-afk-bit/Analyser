@@ -144,6 +144,7 @@ export interface NiftyData {
     expected_daily_move_pts: number;
     blend_weights: Record<string, number | null>;
     calibration_kappa: number;
+    break_multiplier?: number | null;
     components_ann_pct: Record<string, number | null>;
     garch: Record<string, any> & { term_structure_ann_pct: number[] };
     realized: Record<string, Record<string, number>>;
