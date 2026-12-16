@@ -321,7 +321,7 @@ class ModelSuite:
         out["markov_state"] = mk["label"]
 
         hp = fm.hmm.predict_next(r[max(1, t - 250):t + 1])
-        hp2 = fm.hmm.predict_next(r[max(1, t - 250):t + 1], steps=2)
+        hp2 = fm.hmm.predict_next(None, steps=2, filtered=hp["filtered"])     # same window: reuse the filter
         out["hmm"] = hp["mean"] / sig_next[0]
         out["hmm_2"] = hp2["mean"] / sig_next[1]
         out["hmm_probs"] = hp["filtered"]

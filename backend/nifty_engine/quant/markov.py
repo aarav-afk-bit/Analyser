@@ -96,6 +96,31 @@ class ReturnMarkovChain:
         }
 
 
+def _prefix_products(M: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Inclusive prefix products M_0 @ M_1 @ ⋯ @ M_t for a stack of non-negative K×K matrices.
+
+    Hillis–Steele scan: log2(T) rounds of batched matrix products. Every partial product is
+    rescaled by its largest entry and the scale kept in logs, so long products never under- or
+    overflow. Returns (normalised products, log scales)."""
+    P = M.astype(float, copy=True)
+    m = np.maximum(P.max(axis=(1, 2)), 1e-300)
+    P /= m[:, None, None]
+    logs = np.log(m)
+    T = len(P)
+    shift = 1
+    while shift < T:
+        nxt = P.copy()
+        nxt[shift:] = P[:-shift] @ P[shift:]
+        lg = logs.copy()
+        lg[shift:] = logs[:-shift] + logs[shift:]
+        m = np.maximum(nxt[shift:].max(axis=(1, 2)), 1e-300)
+        nxt[shift:] /= m[:, None, None]
+        lg[shift:] += np.log(m)
+        P, logs = nxt, lg
+        shift *= 2
+    return P, logs
+
+
 @dataclass
 class HMMParams:
     pi: np.ndarray
@@ -120,6 +145,42 @@ class GaussianHMM:
         return np.maximum(B, 1e-300)
 
     def _forward(self, B, pi, A):
+        """Scaled forward pass. alpha_t ∝ (pi·B_0)·M_1⋯M_t with M_t = A·diag(B_t): the prefix products are
+        computed with a parallel scan (log2 T batched K×K products) instead of a T-step Python loop.
+        Matches the step-by-step recursion to ~1e-12 relative (see tests)."""
+        T, K = B.shape
+        alpha = np.empty((T, K))
+        c = np.empty(T)
+        a0 = pi * B[0]
+        c[0] = a0.sum()
+        alpha[0] = a0 / c[0]
+        if T == 1:
+            return alpha, c
+        P, logs = _prefix_products(A[None, :, :] * B[1:, None, :])
+        v = alpha[0] @ P
+        s = v.sum(axis=1)
+        alpha[1:] = v / s[:, None]
+        L = np.log(s) + logs                                  # log of c_1 ⋯ c_t
+        c[1:] = np.exp(np.diff(L, prepend=0.0))
+        return alpha, c
+
+    def _backward(self, B, A, c):
+        """Scaled backward pass: beta_t = M_{t+1}⋯M_{T−1}·1 / (c_{t+1}⋯c_{T−1}), with the suffix products
+        computed as prefix products of the reversed, transposed sequence."""
+        T, K = B.shape
+        beta = np.empty((T, K))
+        beta[-1] = 1.0
+        if T == 1:
+            return beta
+        M = A[None, :, :] * B[1:, None, :]
+        P, logs = _prefix_products(np.transpose(M[::-1], (0, 2, 1)))
+        v = P.sum(axis=1)
+        suffix_logc = np.cumsum(np.log(c)[::-1])[:-1]
+        beta[:-1][::-1] = np.exp(np.log(v) + logs[:, None] - suffix_logc[:, None])
+        return beta
+
+    # step-by-step recursions, kept as the reference the scan is tested against
+    def _forward_loop(self, B, pi, A):
         T, K = B.shape
         alpha = np.empty((T, K))
         c = np.empty(T)
@@ -132,7 +193,7 @@ class GaussianHMM:
             alpha[t] = a / c[t]
         return alpha, c
 
-    def _backward(self, B, A, c):
+    def _backward_loop(self, B, A, c):
         T, K = B.shape
         beta = np.empty((T, K))
         beta[-1] = 1.0
@@ -218,9 +279,11 @@ class GaussianHMM:
             path[t] = psi[t + 1, path[t + 1]]
         return path
 
-    def predict_next(self, x, steps: int = 1) -> dict:
+    def predict_next(self, x, steps: int = 1, filtered: np.ndarray | None = None) -> dict:
+        """Regime probabilities and return moments `steps` sessions ahead. Pass `filtered` (from an
+        earlier call on the same data) to skip re-running the filter."""
         p = self.params
-        filt = self.filter(x)[-1]
+        filt = self.filter(x)[-1] if filtered is None else filtered
         nxt = filt @ np.linalg.matrix_power(p.A, steps)
         mean = float(nxt @ p.mu)
         second = float(nxt @ (p.var + p.mu ** 2))
