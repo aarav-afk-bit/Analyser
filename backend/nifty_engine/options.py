@@ -3,6 +3,9 @@ Options desk.
 
 * Chain analytics: PCR (OI and volume), max pain, call/put OI walls, fresh
   writing, ATM IV, skew, straddle-implied move.
+* Smile fit: for a real chain, the quadratic smile IV(x) = atm·(1 + skew·x + curv·x²)
+  is fitted to the out-of-the-money quotes, so strikes without a usable quote
+  are priced off today's actual skew instead of a textbook one.
 * Model chain: when no live chain is supplied, premiums are Black-Scholes
   estimates from India VIX with a typical NIFTY put skew — clearly flagged.
 * Strategy lab: defined-risk strategies (long call/put, debit and credit
@@ -39,6 +42,65 @@ def model_iv(K, F: float, atm_iv: float, T: float, skew: float = -0.10, smile: f
     x = np.log(K / F) / max(atm_iv * math.sqrt(max(T, 1e-6)), 1e-6)
     x = np.clip(x, -4, 4)
     return np.maximum(atm_iv * (1 + skew * x + smile * x * x), 0.03)
+
+
+def fit_smile(chain: OptionChain, spot: float, T: float, market: MarketConventions, min_points: int = 5,
+              min_premium: float = 0.5) -> dict | None:
+    """Fit IV(K) = atm·(1 + skew·x + curv·x²), x = ln(K/F)/(atm·√T), to out-of-the-money quotes.
+
+    Uses puts below the forward and calls above it (the liquid side), ignores quotes under
+    `min_premium` points (tick-size noise) and |x| > 4, and down-weights the far wings. The
+    standardised moneyness x depends on atm, so the weighted least-squares fit is iterated.
+    Returns None when the chain has too few usable quotes on either side of the forward."""
+    if chain.is_model:
+        return None
+    t = chain.table
+    F = spot * math.exp((market.risk_free_rate - market.dividend_yield) * T)
+    K, iv = [], []
+    for _, row in t.iterrows():
+        k = float(row["strike"])
+        side = "pe" if k < F else "ce"
+        v, prem = row.get(f"{side}_iv"), _mid(row, side)
+        if pd.notna(v) and 1.0 < v < 300.0 and np.isfinite(prem) and prem >= min_premium:
+            K.append(k)
+            iv.append(v / 100)
+    K, iv = np.array(K), np.array(iv)
+    if len(K) < min_points or (K < F).sum() < 2 or (K > F).sum() < 2:
+        return None
+    sqT = math.sqrt(max(T, 1e-6))
+    atm = float(np.median(iv[np.argsort(np.abs(K - F))[:3]]))
+    coef = None
+    for _ in range(4):
+        x = np.log(K / F) / (atm * sqT)
+        keep = np.abs(x) <= 4
+        if keep.sum() < min_points:
+            return None
+        xk, yk = x[keep], iv[keep]
+        w = 1 / (1 + xk ** 2 / 4)
+        A = np.column_stack([np.ones_like(xk), xk, xk ** 2]) * np.sqrt(w)[:, None]
+        coef, *_ = np.linalg.lstsq(A, yk * np.sqrt(w), rcond=None)
+        if coef[0] <= 0.01:
+            return None
+        coef[2] = max(coef[2], 0.0)                          # a smile, never a frown
+        atm = float(coef[0])
+    x = np.log(K / F) / (atm * sqT)
+    keep = np.abs(x) <= 4
+    fit = coef[0] + coef[1] * x[keep] + coef[2] * x[keep] ** 2
+    rmse = float(np.sqrt(np.mean((fit - iv[keep]) ** 2)))
+    skew, curv = float(coef[1] / atm), float(coef[2] / atm)
+    return {"atm_iv": atm, "skew": skew, "curvature": curv, "forward": F, "n_quotes": int(keep.sum()),
+            "rmse_vol_pts": 100 * rmse,
+            "iv_down_1sd": float(model_iv(F * math.exp(-atm * sqT), F, atm, T, skew, curv)),
+            "iv_up_1sd": float(model_iv(F * math.exp(atm * sqT), F, atm, T, skew, curv)),
+            "x_range": [float(x[keep].min()), float(x[keep].max())]}
+
+
+def smile_iv(chain: OptionChain, K, F: float, atm_iv: float, T: float):
+    """IV for strike(s) K: the chain's fitted smile when there is one, else the stylised default."""
+    sm = chain.smile
+    if sm:
+        return model_iv(K, F, sm["atm_iv"], T, sm["skew"], sm["curvature"])
+    return model_iv(K, F, atm_iv, T)
 
 
 def model_chain(spot: float, atm_iv: float, T: float, market: MarketConventions, width: int = 30,
@@ -120,6 +182,12 @@ def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketCon
                            "Neutral PCR")
     else:
         out["oi_note"] = "No open-interest data (model chain or OI not supplied): PCR, max pain and OI walls unavailable."
+    if chain.smile:
+        sm = chain.smile
+        out["smile"] = sm
+        out["smile_read"] = (f"Fitted smile on {sm['n_quotes']} out-of-the-money quotes (fit error "
+                             f"{sm['rmse_vol_pts']:.2f} vol pts): IV {100 * sm['iv_down_1sd']:.1f}% one σ below the "
+                             f"forward, {100 * sm['atm_iv']:.1f}% at the money, {100 * sm['iv_up_1sd']:.1f}% one σ above.")
     return out
 
 
@@ -190,7 +258,7 @@ def _price(chain: OptionChain, K: float, kind: str, spot: float, T: float, marke
                 ivd = atm_iv
             return float(p), float(ivd)
     F = spot * math.exp((market.risk_free_rate - market.dividend_yield) * T)
-    iv = float(model_iv(K, F, atm_iv, T))
+    iv = float(smile_iv(chain, K, F, atm_iv, T))
     return float(bs_price(spot, K, T, market.risk_free_rate, iv, market.dividend_yield, kind)), iv
 
 

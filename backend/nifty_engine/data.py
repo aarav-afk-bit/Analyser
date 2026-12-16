@@ -293,6 +293,7 @@ class OptionChain:
     source: str = "unknown"              # nse | csv | model
     is_model: bool = False               # True when premiums are model estimates, not quotes
     notes: list[str] = field(default_factory=list)
+    smile: dict | None = None            # fitted smile (options.fit_smile) for strikes without quotes
 
     @property
     def has_oi(self) -> bool:
