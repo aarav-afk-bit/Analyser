@@ -1,0 +1,306 @@
+{
+ "as_of": "composition as last known when this file was written (reflects index changes through late 2025)",
+ "note": "Best-known NIFTY 50 list. NSE rebalances the index twice a year (March and September) and after corporate actions, so verify the current list at niftyindices.com and edit this file. Index weights are deliberately not stored here: the engine approximates them from live market caps.",
+ "constituents": [
+  {
+   "symbol": "ADANIENT.NS",
+   "nse_symbol": "ADANIENT",
+   "name": "Adani Enterprises",
+   "sector": "Metals & Mining"
+  },
+  {
+   "symbol": "ADANIPORTS.NS",
+   "nse_symbol": "ADANIPORTS",
+   "name": "Adani Ports & SEZ",
+   "sector": "Services"
+  },
+  {
+   "symbol": "APOLLOHOSP.NS",
+   "nse_symbol": "APOLLOHOSP",
+   "name": "Apollo Hospitals",
+   "sector": "Healthcare"
+  },
+  {
+   "symbol": "ASIANPAINT.NS",
+   "nse_symbol": "ASIANPAINT",
+   "name": "Asian Paints",
+   "sector": "Consumer Durables"
+  },
+  {
+   "symbol": "AXISBANK.NS",
+   "nse_symbol": "AXISBANK",
+   "name": "Axis Bank",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "BAJAJ-AUTO.NS",
+   "nse_symbol": "BAJAJ-AUTO",
+   "name": "Bajaj Auto",
+   "sector": "Automobile"
+  },
+  {
+   "symbol": "BAJFINANCE.NS",
+   "nse_symbol": "BAJFINANCE",
+   "name": "Bajaj Finance",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "BAJAJFINSV.NS",
+   "nse_symbol": "BAJAJFINSV",
+   "name": "Bajaj Finserv",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "BEL.NS",
+   "nse_symbol": "BEL",
+   "name": "Bharat Electronics",
+   "sector": "Capital Goods"
+  },
+  {
+   "symbol": "BHARTIARTL.NS",
+   "nse_symbol": "BHARTIARTL",
+   "name": "Bharti Airtel",
+   "sector": "Telecommunication"
+  },
+  {
+   "symbol": "CIPLA.NS",
+   "nse_symbol": "CIPLA",
+   "name": "Cipla",
+   "sector": "Healthcare"
+  },
+  {
+   "symbol": "COALINDIA.NS",
+   "nse_symbol": "COALINDIA",
+   "name": "Coal India",
+   "sector": "Oil Gas & Fuels"
+  },
+  {
+   "symbol": "DRREDDY.NS",
+   "nse_symbol": "DRREDDY",
+   "name": "Dr. Reddy's Laboratories",
+   "sector": "Healthcare"
+  },
+  {
+   "symbol": "EICHERMOT.NS",
+   "nse_symbol": "EICHERMOT",
+   "name": "Eicher Motors",
+   "sector": "Automobile"
+  },
+  {
+   "symbol": "ETERNAL.NS",
+   "nse_symbol": "ETERNAL",
+   "name": "Eternal",
+   "sector": "Consumer Services"
+  },
+  {
+   "symbol": "GRASIM.NS",
+   "nse_symbol": "GRASIM",
+   "name": "Grasim Industries",
+   "sector": "Construction Materials"
+  },
+  {
+   "symbol": "HCLTECH.NS",
+   "nse_symbol": "HCLTECH",
+   "name": "HCL Technologies",
+   "sector": "Information Technology"
+  },
+  {
+   "symbol": "HDFCBANK.NS",
+   "nse_symbol": "HDFCBANK",
+   "name": "HDFC Bank",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "HDFCLIFE.NS",
+   "nse_symbol": "HDFCLIFE",
+   "name": "HDFC Life Insurance",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "HINDALCO.NS",
+   "nse_symbol": "HINDALCO",
+   "name": "Hindalco Industries",
+   "sector": "Metals & Mining"
+  },
+  {
+   "symbol": "HINDUNILVR.NS",
+   "nse_symbol": "HINDUNILVR",
+   "name": "Hindustan Unilever",
+   "sector": "FMCG"
+  },
+  {
+   "symbol": "ICICIBANK.NS",
+   "nse_symbol": "ICICIBANK",
+   "name": "ICICI Bank",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "INDIGO.NS",
+   "nse_symbol": "INDIGO",
+   "name": "InterGlobe Aviation",
+   "sector": "Services"
+  },
+  {
+   "symbol": "INFY.NS",
+   "nse_symbol": "INFY",
+   "name": "Infosys",
+   "sector": "Information Technology"
+  },
+  {
+   "symbol": "ITC.NS",
+   "nse_symbol": "ITC",
+   "name": "ITC",
+   "sector": "FMCG"
+  },
+  {
+   "symbol": "JIOFIN.NS",
+   "nse_symbol": "JIOFIN",
+   "name": "Jio Financial Services",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "JSWSTEEL.NS",
+   "nse_symbol": "JSWSTEEL",
+   "name": "JSW Steel",
+   "sector": "Metals & Mining"
+  },
+  {
+   "symbol": "KOTAKBANK.NS",
+   "nse_symbol": "KOTAKBANK",
+   "name": "Kotak Mahindra Bank",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "LT.NS",
+   "nse_symbol": "LT",
+   "name": "Larsen & Toubro",
+   "sector": "Construction"
+  },
+  {
+   "symbol": "M&M.NS",
+   "nse_symbol": "M&M",
+   "name": "Mahindra & Mahindra",
+   "sector": "Automobile"
+  },
+  {
+   "symbol": "MARUTI.NS",
+   "nse_symbol": "MARUTI",
+   "name": "Maruti Suzuki India",
+   "sector": "Automobile"
+  },
+  {
+   "symbol": "MAXHEALTH.NS",
+   "nse_symbol": "MAXHEALTH",
+   "name": "Max Healthcare Institute",
+   "sector": "Healthcare"
+  },
+  {
+   "symbol": "NESTLEIND.NS",
+   "nse_symbol": "NESTLEIND",
+   "name": "Nestle India",
+   "sector": "FMCG"
+  },
+  {
+   "symbol": "NTPC.NS",
+   "nse_symbol": "NTPC",
+   "name": "NTPC",
+   "sector": "Power"
+  },
+  {
+   "symbol": "ONGC.NS",
+   "nse_symbol": "ONGC",
+   "name": "Oil & Natural Gas Corporation",
+   "sector": "Oil Gas & Fuels"
+  },
+  {
+   "symbol": "POWERGRID.NS",
+   "nse_symbol": "POWERGRID",
+   "name": "Power Grid Corporation of India",
+   "sector": "Power"
+  },
+  {
+   "symbol": "RELIANCE.NS",
+   "nse_symbol": "RELIANCE",
+   "name": "Reliance Industries",
+   "sector": "Oil Gas & Fuels"
+  },
+  {
+   "symbol": "SBILIFE.NS",
+   "nse_symbol": "SBILIFE",
+   "name": "SBI Life Insurance",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "SBIN.NS",
+   "nse_symbol": "SBIN",
+   "name": "State Bank of India",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "SHRIRAMFIN.NS",
+   "nse_symbol": "SHRIRAMFIN",
+   "name": "Shriram Finance",
+   "sector": "Financial Services"
+  },
+  {
+   "symbol": "SUNPHARMA.NS",
+   "nse_symbol": "SUNPHARMA",
+   "name": "Sun Pharmaceutical Industries",
+   "sector": "Healthcare"
+  },
+  {
+   "symbol": "TATACONSUM.NS",
+   "nse_symbol": "TATACONSUM",
+   "name": "Tata Consumer Products",
+   "sector": "FMCG"
+  },
+  {
+   "symbol": "TMPV.NS",
+   "nse_symbol": "TMPV",
+   "name": "Tata Motors Passenger Vehicles",
+   "sector": "Automobile"
+  },
+  {
+   "symbol": "TATASTEEL.NS",
+   "nse_symbol": "TATASTEEL",
+   "name": "Tata Steel",
+   "sector": "Metals & Mining"
+  },
+  {
+   "symbol": "TCS.NS",
+   "nse_symbol": "TCS",
+   "name": "Tata Consultancy Services",
+   "sector": "Information Technology"
+  },
+  {
+   "symbol": "TECHM.NS",
+   "nse_symbol": "TECHM",
+   "name": "Tech Mahindra",
+   "sector": "Information Technology"
+  },
+  {
+   "symbol": "TITAN.NS",
+   "nse_symbol": "TITAN",
+   "name": "Titan Company",
+   "sector": "Consumer Durables"
+  },
+  {
+   "symbol": "TRENT.NS",
+   "nse_symbol": "TRENT",
+   "name": "Trent",
+   "sector": "Consumer Services"
+  },
+  {
+   "symbol": "ULTRACEMCO.NS",
+   "nse_symbol": "ULTRACEMCO",
+   "name": "UltraTech Cement",
+   "sector": "Construction Materials"
+  },
+  {
+   "symbol": "WIPRO.NS",
+   "nse_symbol": "WIPRO",
+   "name": "Wipro",
+   "sector": "Information Technology"
+  }
+ ]
+}
