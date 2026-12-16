@@ -587,8 +587,9 @@ def write_note(d: dict) -> str:
                    f"80% range {_f(gap['open_range_80'][0])} – {_f(gap['open_range_80'][1])}, P(gap up) {_p(gap['p_gap_up'])}."]
         cues = gap.get("cues") or {}
         if cues:
-            names = {"g_sp": "S&P 500", "g_nq": "Nasdaq", "g_fx": "USD/INR", "g_oil": "Brent"}
-            md.append("Overnight cues: " + ", ".join(f"{names[k]} {100 * v:+.2f}%" for k, v in cues.items()
+            names = {"g_sp": "S&P 500", "g_nq": "Nasdaq", "g_fx": "USD/INR", "g_oil": "Brent",
+                     "a_nk": "Nikkei open", "a_hs": "Hang Seng open"}
+            md.append("Overnight cues: " + ", ".join(f"{names.get(k, k)} {100 * v:+.2f}%" for k, v in cues.items()
                                                        if v is not None and finite(v)) + ".")
     elif gap and gap.get("actual_gap_pct") is not None:
         md += ["", f"**Today's open:** {_f(gap['open'])} ({_f(gap['actual_gap_pct'], 2, True, True)} gap)."]

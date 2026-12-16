@@ -24,7 +24,8 @@ Walk-forward forecaster and meta-layer.
 Three forecast modes:
   eod       made after the close of t, for the close of t+1 (and t+2)
   pre_open  made before the open of t+1, adding overnight global cues
-            (S&P 500, Nasdaq, USD/INR, Brent) known by then
+            (S&P 500, Nasdaq, USD/INR, Brent) and the Nikkei 225 / Hang Seng
+            opening gaps of that morning, all known by 09:15 IST
   live      during session t+1: conditions on today's open, high, low and the
             current price (not backtestable on daily data; derived from eod)
 """
@@ -36,6 +37,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from .data import ASIA_OPEN_CUES, asia_open_gap
 from .models import DIRECTION_MODELS, FittedModels, ModelSuite, _align_before, build_frame
 
 PRED_KEYS = DIRECTION_MODELS + ["global_cues", "gap", "sig_garch", "sig_garch2", "sig_har", "sig_vix",
@@ -316,6 +318,11 @@ def next_session_cues(md, origin_date: pd.Timestamp, next_date: pd.Timestamp) ->
             continue
         lvl = _align_before(np.log(s), pd.DatetimeIndex([origin_date, next_date]))
         vals[col] = float(np.clip(lvl.iloc[1] - lvl.iloc[0], -0.15, 0.15))
+    nd = pd.Timestamp(next_date).normalize()
+    for name, col in ASIA_OPEN_CUES.items():
+        o, c = md.global_opens.get(name), md.globals.get(name)
+        g = asia_open_gap(o, c) if (o is not None and c is not None) else pd.Series(dtype=float)
+        vals[col] = float(g.loc[nd]) if nd in g.index else np.nan   # only that morning's print counts
     return vals
 
 

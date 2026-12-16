@@ -15,7 +15,8 @@ Directional models
   logistic        ridge logistic regression on 12 technical/vol features
   technical       composite technical score, regression-calibrated
   mean_reversion  distance from 20-day mean in ATRs, regression-calibrated
-Pre-open models (use overnight global cues: S&P 500, Nasdaq, USD/INR, Brent)
+Pre-open models (use overnight global cues: S&P 500, Nasdaq, USD/INR, Brent, and the
+same-morning opening gaps of the Nikkei 225 and Hang Seng, printed before 09:15 IST)
   global_cues     regression of the close-to-close move on overnight cues
   gap             regression of the opening gap on overnight cues
 Volatility models
@@ -31,7 +32,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.stats import norm
 
-from .data import MarketData
+from .data import ASIA_OPEN_CUES, MarketData, asia_open_gap
 from .quant.markov import GaussianHMM, ReturnMarkovChain
 from .quant.volatility import (GarchResult, daily_variance_proxy, fit_gjr_garch,
                                garch_conditional_vol)
@@ -53,7 +54,7 @@ MODEL_LABELS = {
     "gap": "Opening-gap model",
 }
 LOGIT_FEATURES = ["z", "r5n", "r20n", "rsi_c", "dist20", "pctb", "volratio", "vix_chg", "vix_z", "tech", "gapz", "intraz"]
-GLOBAL_FEATURES = ["g_sp", "g_nq", "g_fx", "g_oil"]
+GLOBAL_FEATURES = ["g_sp", "g_nq", "g_fx", "g_oil", "a_nk", "a_hs"]
 
 
 # ── Feature frame ───────────────────────────────────────────────────────────
@@ -99,6 +100,14 @@ def build_frame(md: MarketData) -> tuple[pd.DataFrame, pd.DataFrame]:
         if s is not None and len(s.dropna()) > 50:
             lvl = _align_before(np.log(s), df.index)
             F[col] = (lvl - lvl.shift(1)).clip(-0.15, 0.15)
+        else:
+            F[col] = np.nan
+    # Asian opening gaps on the NSE session's own date (exact date match, never forward-filled:
+    # a stale value from an earlier day would be information the market had already priced).
+    for name, col in ASIA_OPEN_CUES.items():
+        o, c = md.global_opens.get(name), md.globals.get(name)
+        if o is not None and c is not None and len(o.dropna()) > 50:
+            F[col] = asia_open_gap(o, c).reindex(df.index)
         else:
             F[col] = np.nan
     return F, ind
