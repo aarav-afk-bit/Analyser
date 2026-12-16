@@ -12,6 +12,10 @@ Options desk.
       spot-vol beta for IV), and at expiry (payoff on simulated paths)
     - expected value after costs, probability of profit, CVaR(5%),
       max profit / loss, breakevens, net Greeks
+* Strike ladder: for strikes around the money, the engine's probability of
+  finishing above each strike at expiry and of touching it before expiry,
+  next to the market's risk-neutral probabilities implied by the chain's
+  prices (−∂C/∂K, so the skew is included).
 * Recommendation & risk management: ranks strategies by edge per rupee at
   risk, sizes them with a fixed-fractional cap and fractional Kelly, and
   writes an exit plan. Says "no trade" when nothing clears costs.
@@ -121,6 +125,64 @@ def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketCon
     else:
         out["oi_note"] = "No open-interest data (model chain or OI not supplied): PCR, max pain and OI walls unavailable."
     return out
+
+
+# ── Strike ladder ───────────────────────────────────────────────────────────
+
+def _otm_iv_curve(chain: OptionChain, F: float):
+    """(strikes, IVs as decimals) from out-of-the-money quotes: puts below the forward, calls above."""
+    t = chain.table.sort_values("strike")
+    K, iv = [], []
+    for _, row in t.iterrows():
+        k = float(row["strike"])
+        v = row.get("pe_iv") if k < F else row.get("ce_iv")
+        if pd.notna(v) and 1.0 < v < 300.0:
+            K.append(k)
+            iv.append(v / 100)
+    return np.array(K), np.array(iv)
+
+
+def market_prob_above(chain: OptionChain, K: np.ndarray, spot: float, T: float, market: MarketConventions,
+                      atm_iv: float) -> np.ndarray:
+    """Risk-neutral P(S_T > K) = −e^{rT}·∂C/∂K, from call prices on the chain's own IV curve
+    (interpolated across strikes, flat beyond the quoted range), so the skew is included."""
+    r, q = market.risk_free_rate, market.dividend_yield
+    F = spot * math.exp((r - q) * T)
+    ks, ivs = _otm_iv_curve(chain, F)
+    K = np.asarray(K, dtype=float)
+    h = market.strike_step / 2
+
+    def iv_at(x):
+        if len(ks) >= 2:
+            return np.interp(x, ks, ivs)
+        return model_iv(x, F, atm_iv, T)
+
+    c_lo = bs_price(spot, K - h, T, r, iv_at(K - h), q, "call")
+    c_hi = bs_price(spot, K + h, T, r, iv_at(K + h), q, "call")
+    return np.clip(-(c_hi - c_lo) / (2 * h) * math.exp(r * T), 0.0, 1.0)
+
+
+def strike_ladder(chain: OptionChain, spot: float, T: float, market: MarketConventions, atm_iv: float,
+                  S_exp: np.ndarray, path_high: np.ndarray, path_low: np.ndarray, move_sigma: float,
+                  n_each_side: int = 5) -> list[dict]:
+    """Engine vs market probabilities for strikes spaced about half a forecast σ apart around spot."""
+    step = market.strike_step
+    gap = max(round(0.5 * max(move_sigma, step) / step), 1) * step
+    atm = round(spot / step) * step
+    strikes = atm + gap * np.arange(-n_each_side, n_each_side + 1)
+    p_mkt = market_prob_above(chain, strikes, spot, T, market, atm_iv)
+    rows = []
+    for K, pm in zip(strikes, p_mkt):
+        above = K >= spot
+        pe = float((S_exp > K).mean())
+        touch = float((path_high >= K).mean()) if above else float((path_low <= K).mean())
+        beyond_mkt = pm if above else 1 - pm
+        rows.append({"strike": float(K), "side": "above" if above else "below",
+                     "p_above_engine": pe, "p_above_market": float(pm), "edge_pp": 100 * (pe - float(pm)),
+                     "p_touch_engine": touch,
+                     # reflection principle, zero drift: P(touch) ≈ 2·P(finish beyond); an approximation
+                     "p_touch_market_approx": float(min(1.0, 2 * beyond_mkt))})
+    return rows
 
 
 # ── Strategies ──────────────────────────────────────────────────────────────

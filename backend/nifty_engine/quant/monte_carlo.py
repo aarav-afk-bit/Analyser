@@ -140,6 +140,38 @@ def simulate_daily_to_horizon(S0: float, mus: np.ndarray, sigmas: np.ndarray, po
     return paths
 
 
+def bridge_extremes(a: np.ndarray, b: np.ndarray, sigma, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Exact draws of the maximum and minimum of a Brownian bridge in log price from `a` to `b`
+    with total variance sigma² over the step: max = (a+b+√((b−a)² − 2σ² ln U))/2 (and the mirror
+    for the minimum). Used to fill in the path between two simulated daily closes."""
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    s2 = np.asarray(sigma, dtype=float) ** 2
+    d2 = (b - a) ** 2
+    u1 = rng.random(a.shape)
+    u2 = rng.random(a.shape)
+    hi = 0.5 * (a + b + np.sqrt(d2 - 2 * s2 * np.log(np.maximum(u1, 1e-300))))
+    lo = 0.5 * (a + b - np.sqrt(d2 - 2 * s2 * np.log(np.maximum(u2, 1e-300))))
+    return hi, lo
+
+
+def path_extremes(sessions: list[dict], daily_paths: np.ndarray | None, daily_sigmas: np.ndarray | None,
+                  n_days: int, seed: int = 13) -> tuple[np.ndarray, np.ndarray]:
+    """Running high and low of each path up to `n_days` sessions ahead: the simulated intraday
+    high/low for the sessions in `sessions`, then a Brownian bridge between later daily closes."""
+    k = min(len(sessions), max(n_days, 1))
+    hi = np.max([sessions[i]["high"] for i in range(k)], axis=0)
+    lo = np.min([sessions[i]["low"] for i in range(k)], axis=0)
+    if daily_paths is not None and n_days > k:
+        rng = np.random.default_rng(seed)
+        lp = np.log(daily_paths)
+        for d in range(k, n_days):
+            h, l = bridge_extremes(lp[:, d - 1], lp[:, d], daily_sigmas[d], rng)
+            hi = np.maximum(hi, np.exp(h))
+            lo = np.minimum(lo, np.exp(l))
+    return hi, lo
+
+
 def summarize(x: np.ndarray, ref: float | None = None) -> dict:
     x = np.asarray(x, dtype=float)
     q = np.quantile(x, QUANTILES)

@@ -12,6 +12,7 @@ import {
   ModelTable,
   NiftyChart,
   OptionsDesk,
+  StrikeLadder,
   Regimes,
   TrackRecord,
   VolDesk,
@@ -257,6 +258,7 @@ export default function NiftyPage() {
             </Panel>
 
             <OptionsDesk d={d} />
+            <StrikeLadder d={d} />
             <VolDesk d={d} />
             <Regimes d={d} />
 

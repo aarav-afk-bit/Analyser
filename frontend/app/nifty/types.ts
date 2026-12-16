@@ -27,6 +27,16 @@ export interface SessionForecast {
   two_session_low?: Quantiles;
 }
 
+export interface LadderRow {
+  strike: number;
+  side: "above" | "below";
+  p_above_engine: number;
+  p_above_market: number;
+  edge_pp: number;
+  p_touch_engine: number;
+  p_touch_market_approx: number;
+}
+
 export interface TouchRow {
   level: string;
   price: number;
@@ -173,6 +183,7 @@ export interface NiftyData {
     stand_aside: boolean;
     notes: string[];
     chain_preview: Record<string, number | null>[];
+    strike_ladder?: LadderRow[];
   };
   technical: {
     signals: { indicator: string; category: string; signal: "buy" | "sell" | "neutral"; detail: string }[];
