@@ -180,7 +180,7 @@ def trailing_quantile_baseline(F_r: pd.Series, R: pd.DataFrame, horizon: int = 1
 def vol_block(R: pd.DataFrame) -> list[dict]:
     rows = []
     r = R["r1"].to_numpy()
-    for col, label in (("sig_garch", "GJR-GARCH-t"), ("sig_har", "HAR-RV"), ("sig_vix_raw", "India VIX (raw)"),
+    for col, label in (("sig_garch", "GJR-GARCH-t"), ("sig_har", "HAR-RV-IV"), ("sig_vix_raw", "India VIX (raw)"),
                        ("sig_vix", "India VIX × VRP ratio"), ("sigma_raw", "Blend (pre-calibration)"),
                        ("sigma1", "Final calibrated σ")):
         if col not in R:
