@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+from .backtest_stats import render_rigour
+
 
 def _p(x, d=1):
     return "n/a" if x is None or (isinstance(x, float) and not math.isfinite(x)) else f"{x * 100:.{d}f}%"
@@ -198,7 +200,9 @@ def render_markdown(ev: dict, meta: dict) -> str:
                      f"{_f(s['worst_day_points'], 0)} | {_f(s['points_sharpe'], 2)} |")
         L.append("")
 
-    L += ["## 9. Limitations — read before trading", ""] + [f"- {x}" for x in meta.get("limitations", [])] + [""]
+    if ev.get("robustness"):
+        L += render_rigour(ev["robustness"], 9)
+    L += ["## 10. Limitations — read before trading", ""] + [f"- {x}" for x in meta.get("limitations", [])] + [""]
     L += ["## Files", "", "- `daily_forecasts.csv` — every scored day: forecasts, ranges and the actual outcome.",
           "- `summary.json` — all numbers in this report, machine-readable.",
           "- Re-run: `cd backend && python -m scripts.run_backtest` (see the script's `--help`).", ""]
