@@ -94,6 +94,7 @@ export interface NiftyData {
     spot: number;
     frac_remaining: number;
     warnings: string[];
+    data_quality?: { kind: string; severity: "warn" | "info"; message: string }[];
     generated_at: string;
     partial: { open: number; high: number; low: number; last: number } | null;
   };

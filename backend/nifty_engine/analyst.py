@@ -33,6 +33,7 @@ import pandas as pd
 from .backtest import direction_block
 from .config import EngineConfig
 from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, parse_option_chain_csv
+from .data_quality import audit_market
 from .forecaster import QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
@@ -781,6 +782,10 @@ def run_nifty_analysis(source: str = "yahoo", *, md: MarketData | None = None, n
         ctx = session_context(md, now, cal, spot=spot, mode=mode)
         md_fit = ctx["md_fit"]
         ctx["warnings"][:0] = [f"STALE DATA — {s}" for s in md.stale]
+        if not md.is_synthetic:
+            dq = audit_market(md_fit, cal)
+            ctx["warnings"].extend(f"DATA CHECK — {q}" for q in dq)
+            ctx["data_quality"] = [{"kind": q.kind, "severity": q.severity, "message": q.message} for q in dq]
 
         wf = live_forecast(md_fit, history=history, refit_every=refit_every, seed=0,
                            n_markov=cfg.model.markov_states, n_hmm=cfg.model.hmm_states,
