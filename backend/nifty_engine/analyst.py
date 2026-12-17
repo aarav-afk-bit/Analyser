@@ -36,7 +36,7 @@ from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, 
 from .forecaster import QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
-from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, model_chain,
+from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
                       payoff_curve, recommend)
 from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simulate_daily_to_horizon,
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
@@ -398,6 +398,10 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
         chain = model_chain(spot, vix_now / 100, T, mkt, expiry=expiry)
     else:
         fill_chain_iv(chain, spot, T, mkt)
+        chain.smile = fit_smile(chain, spot, T, mkt)
+        if chain.smile is None:
+            notes.append("Too few usable out-of-the-money quotes to fit the smile; strikes without a quote are "
+                         "priced with a typical NIFTY put skew.")
     info = chain_analytics(chain, spot, T, mkt)
     atm_iv = info["atm_iv"] if finite(info.get("atm_iv")) else vix_now / 100
 
@@ -635,6 +639,8 @@ def write_note(d: dict) -> str:
     a = opt["analytics"]
     if a.get("pcr_oi") is not None:
         md.append(f"PCR (OI) {_f(a['pcr_oi'], 2)} — {a.get('pcr_read', '')}; max pain {_f(a.get('max_pain'))}.")
+    if a.get("smile_read"):
+        md.append(a["smile_read"])
     if opt["recommendations"]:
         for i, r in enumerate(opt["recommendations"], 1):
             sz = r["sizing"]

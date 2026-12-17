@@ -258,6 +258,12 @@ export function OptionsDesk({ d }: { d: NiftyData }) {
           {isNum(a.pcr_oi) && <Stat label="PCR (OI)" value={fmt(a.pcr_oi, 2)} />}
           {isNum(a.max_pain) && <Stat label="Max pain" value={pts(a.max_pain)} />}
           {a.pcr_read && <p className="text-[11px] text-muted mt-1">{a.pcr_read}</p>}
+          {a.smile && (
+            <Stat
+              label="Fitted smile (−1σ / ATM / +1σ)"
+              value={`${fmt(a.smile.iv_down_1sd * 100, 1)} / ${fmt(a.smile.atm_iv * 100, 1)} / ${fmt(a.smile.iv_up_1sd * 100, 1)}%`}
+            />
+          )}
           {a.oi_note && <p className="text-[11px] text-faint mt-1">{a.oi_note}</p>}
           <div className="mt-3 text-xs text-ink">
             View: <span className="text-amber">{o.view_direction}</span> · {o.view_volatility}
