@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Panel, Stat } from "../components/Panel";
+import { LiveLedger } from "./LiveLedger";
 import { Markdown } from "../components/Markdown";
 import { fmt, prob } from "../format";
-import { LiveLedger } from "./LiveLedger";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 

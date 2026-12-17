@@ -4,8 +4,8 @@ FastAPI backend for the stock analyzer and the NIFTY 50 engine.
   /api/analyze              single-stock analysis (original project)
   /api/nifty                NIFTY 50 analyst note: forecast, Monte Carlo, options desk …
   /api/nifty/backtest       the 10-year walk-forward backtest summary and report
-  /api/nifty/ledger         the live forecast ledger (forecasts recorded before the outcome)
   /api/earnings-call        earnings-call transcript analyser
+  /api/nifty/ledger         the live forecast ledger (forecasts recorded before the outcome)
   /api/management/*         Management Watch scoring
 
 Deploy this separately from the Next.js frontend (Render / Railway / Fly.io —
@@ -203,48 +203,6 @@ def nifty_backtest():
     return {"summary": summary, "report_markdown": report}
 
 
-# The live forecast ledger lives on the `forecast-ledger` branch (written by .github/workflows/forecast-ledger.yml).
-LEDGER_RAW_BASE = os.environ.get(
-    "LEDGER_RAW_BASE", "https://raw.githubusercontent.com/aarav-afk-bit/Analyser/forecast-ledger").rstrip("/")
-_LEDGER_CACHE: dict = {}
-_LEDGER_TTL = 15 * 60
-
-
-def _fetch_text(url: str, timeout: float = 8.0) -> str | None:
-    """GET a small text file; None on 404. Other failures raise."""
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "analyser-api"}),
-                                    timeout=timeout) as r:
-            return r.read(2_000_000).decode("utf-8")
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
-
-
-@app.get("/api/nifty/ledger")
-def nifty_ledger():
-    """The live forecast ledger: forecasts committed before their outcome, and how they scored."""
-    now = time.time()
-    if _LEDGER_CACHE and now - _LEDGER_CACHE["at"] < _LEDGER_TTL:
-        return _LEDGER_CACHE["body"]
-    try:
-        summary = _fetch_text(f"{LEDGER_RAW_BASE}/summary.json")
-        report = _fetch_text(f"{LEDGER_RAW_BASE}/LEDGER.md") or ""
-    except Exception as e:  # network trouble: serve the last good copy if there is one
-        if _LEDGER_CACHE:
-            return {**_LEDGER_CACHE["body"], "stale": True}
-        raise HTTPException(status_code=503, detail=f"Could not reach the ledger: {e}")
-    if summary is None:
-        raise HTTPException(status_code=404, detail="No forecast ledger yet: the forecast-ledger workflow has not run.")
-    try:
-        body = {"summary": json.loads(summary), "report_markdown": report, "source": LEDGER_RAW_BASE, "stale": False}
-    except ValueError:
-        raise HTTPException(status_code=502, detail="The ledger summary is not valid JSON.")
-    _LEDGER_CACHE.update(at=now, body=body)
-    return body
-
-
 @app.get("/api/nifty/constituents")
 def nifty_constituents():
     return load_constituents()
@@ -296,3 +254,45 @@ def management_score(req: ManagementRequest):
 @app.post("/api/management/watchlist")
 def management_watchlist(req: WatchlistRequest):
     return to_jsonable(watchlist(req.records), 4)
+
+
+# The live forecast ledger lives on the `forecast-ledger` branch (written by .github/workflows/forecast-ledger.yml).
+LEDGER_RAW_BASE = os.environ.get(
+    "LEDGER_RAW_BASE", "https://raw.githubusercontent.com/aarav-afk-bit/Analyser/forecast-ledger").rstrip("/")
+_LEDGER_CACHE: dict = {}
+_LEDGER_TTL = 15 * 60
+
+
+def _fetch_text(url: str, timeout: float = 8.0) -> str | None:
+    """GET a small text file; None on 404. Other failures raise."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "analyser-api"}),
+                                    timeout=timeout) as r:
+            return r.read(2_000_000).decode("utf-8")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+@app.get("/api/nifty/ledger")
+def nifty_ledger():
+    """The live forecast ledger: forecasts committed before their outcome, and how they scored."""
+    now = time.time()
+    if _LEDGER_CACHE and now - _LEDGER_CACHE["at"] < _LEDGER_TTL:
+        return _LEDGER_CACHE["body"]
+    try:
+        summary = _fetch_text(f"{LEDGER_RAW_BASE}/summary.json")
+        report = _fetch_text(f"{LEDGER_RAW_BASE}/LEDGER.md") or ""
+    except Exception as e:  # network trouble: serve the last good copy if there is one
+        if _LEDGER_CACHE:
+            return {**_LEDGER_CACHE["body"], "stale": True}
+        raise HTTPException(status_code=503, detail=f"Could not reach the ledger: {e}")
+    if summary is None:
+        raise HTTPException(status_code=404, detail="No forecast ledger yet: the forecast-ledger workflow has not run.")
+    try:
+        body = {"summary": json.loads(summary), "report_markdown": report, "source": LEDGER_RAW_BASE, "stale": False}
+    except ValueError:
+        raise HTTPException(status_code=502, detail="The ledger summary is not valid JSON.")
+    _LEDGER_CACHE.update(at=now, body=body)
+    return body
