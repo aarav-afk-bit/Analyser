@@ -1,19 +1,6 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { Nav } from "./components/Nav";
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-mono",
-});
-
-const sans = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-sans",
-});
 
 export const metadata: Metadata = {
   title: "Signal Desk — stocks & NIFTY 50",
@@ -24,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${mono.variable} ${sans.variable} font-sans bg-base text-ink`}>
+      <body className="font-sans bg-base text-ink">
         <Nav />
         {children}
       </body>
