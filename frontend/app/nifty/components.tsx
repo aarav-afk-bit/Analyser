@@ -266,7 +266,11 @@ export function OptionsDesk({ d }: { d: NiftyData }) {
           )}
           {a.heston && (
             <>
-              <Stat label="Heston: spot vol / vol-of-vol / ρ" value={`${fmt(a.heston.spot_vol * 100, 1)}% / ${fmt(a.heston.sigma, 2)} / ${fmt(a.heston.rho, 2)}`} />
+              <Stat
+                label="Heston: avg vol to expiry / vol-of-vol / ρ"
+                value={`${fmt(a.heston.avg_vol_to_expiry * 100, 1)}% / ${fmt(a.heston.sigma, 2)} / ${fmt(a.heston.rho, 2)}`}
+                tone={a.heston.at_bounds?.length ? "amber" : "default"}
+              />
               <Stat label="Heston fit error" value={`${fmt(a.heston.rmse_vol_pts, 2)} vol pts`} />
             </>
           )}

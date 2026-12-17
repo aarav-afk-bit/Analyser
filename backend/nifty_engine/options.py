@@ -226,11 +226,18 @@ def fit_heston(chain: OptionChain, spot: float, T: float, market: MarketConventi
     out = {**{k: float(v) for k, v in p.as_dict().items()}, "rmse_vol_pts": fit["rmse_vol_pts"],
            "max_err_vol_pts": fit["max_err_vol_pts"], "n_quotes": fit["n_quotes"], "converged": fit["converged"],
            "spot_vol": math.sqrt(p.v0), "long_run_vol": math.sqrt(p.theta),
-           "half_life_days": math.log(2) / p.kappa * 252}
-    out["read"] = (f"Heston fit on {fit['n_quotes']} quotes (error {fit['rmse_vol_pts']:.2f} vol pts): instantaneous vol "
-                   f"{100 * out['spot_vol']:.1f}%, vol-of-vol {p.sigma:.2f}, price–vol correlation {p.rho:+.2f}"
+           "avg_vol_to_expiry": math.sqrt(heston.expected_avg_variance(p, T)),
+           "half_life_days": math.log(2) / p.kappa * 252, "at_bounds": fit["at_bounds"]}
+    out["read"] = (f"Heston fit on {fit['n_quotes']} quotes (error {fit['rmse_vol_pts']:.2f} vol pts): expected average "
+                   f"vol to expiry {100 * out['avg_vol_to_expiry']:.1f}%, vol-of-vol {p.sigma:.2f}, price–vol "
+                   f"correlation {p.rho:+.2f}"
                    + (" — the market prices sharp volatility spikes on falls" if p.rho < -0.5 else "")
                    + ". With one expiry the mean-reversion speed and long-run level are only loosely pinned down.")
+    if fit["at_bounds"]:
+        out["read"] += (" Some parameters sit at their limits (" + ", ".join(fit["at_bounds"]) + "): Heston can only "
+                        "match a smile this steep at this short an expiry with extreme values, so read them as a "
+                        "fit to the quotes, not as measurements; the instantaneous vol "
+                        f"({100 * out['spot_vol']:.1f}%) in particular is not meaningful here.")
     out["_params"] = p
     return out
 

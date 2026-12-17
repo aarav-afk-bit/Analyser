@@ -3,11 +3,13 @@ import math
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from nifty_engine.config import MarketConventions
 from nifty_engine.data import CHAIN_COLUMNS, OptionChain
 from nifty_engine.options import fill_chain_iv, fit_heston
 from nifty_engine.quant.black_scholes import bs_price
+from nifty_engine.quant import heston
 from nifty_engine.quant.heston import HestonParams, calibrate, char_fn, density, price, prob_above
 
 
@@ -82,3 +84,19 @@ def test_calibrate_rejects_too_few_quotes_and_model_chains():
     ch, S, T, mkt = _heston_chain(HestonParams(0.02, 5.0, 0.028, 1.4, -0.72))
     ch.is_model = True
     assert fit_heston(ch, S, T, mkt) is None
+
+
+def test_expected_average_variance_and_bound_flags():
+    p = heston.HestonParams(v0=0.01, kappa=4.0, theta=0.04, sigma=0.5, rho=-0.7)
+    assert heston.expected_avg_variance(p, 1e-9) == pytest.approx(0.01)
+    assert heston.expected_avg_variance(p, 50.0) == pytest.approx(0.04, rel=0.02)
+    # Monte Carlo of the variance process: E[∫v dt]/T
+    rng = np.random.default_rng(0)
+    T, n, m = 0.5, 250, 20_000
+    dt = T / n
+    v = np.full(m, p.v0)
+    acc = np.zeros(m)
+    for _ in range(n):
+        acc += v * dt
+        v = np.abs(v + p.kappa * (p.theta - v) * dt + p.sigma * np.sqrt(v * dt) * rng.standard_normal(m))
+    assert heston.expected_avg_variance(p, T) == pytest.approx(acc.mean() / T, rel=0.02)

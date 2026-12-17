@@ -143,6 +143,19 @@ def _bs_vega(S, K, T, r, q, iv):
     return S * math.exp(-q * T) * norm.pdf(d1) * math.sqrt(T)
 
 
+# calibration bounds for (v0, κ, θ, σ, ρ)
+PARAM_NAMES = ("v0", "kappa", "theta", "sigma", "rho")
+PARAM_LO = np.array([1e-4, 0.05, 1e-4, 0.05, -0.99])
+PARAM_HI = np.array([1.5, 25.0, 1.5, 6.0, 0.6])
+
+
+def expected_avg_variance(p: HestonParams, T: float) -> float:
+    """E[(1/T)∫₀ᵀ v_t dt] = θ + (v0 − θ)·(1 − e^{−κT})/(κT): the variance the model expects on average to expiry."""
+    kt = p.kappa * T
+    w = (1 - math.exp(-kt)) / kt if kt > 1e-8 else 1.0
+    return p.theta + (p.v0 - p.theta) * w
+
+
 def calibrate(S: float, K, T: float, mkt_price, mkt_iv, kind, r: float = 0.0, q: float = 0.0,
               starts: int = 4, seed: int = 0) -> dict | None:
     """Fit HestonParams to option quotes. `kind` is 'call'/'put' per quote (use out-of-the-money quotes).
@@ -170,8 +183,7 @@ def calibrate(S: float, K, T: float, mkt_price, mkt_iv, kind, r: float = 0.0, q:
         return (model(x) - mp) / vega
 
     atm = float(np.median(iv[np.argsort(np.abs(np.log(K / S)))[:3]]))
-    lo = np.array([1e-4, 0.05, 1e-4, 0.05, -0.99])
-    hi = np.array([1.5, 25.0, 1.5, 6.0, 0.6])
+    lo, hi = PARAM_LO, PARAM_HI
     rng = np.random.default_rng(seed)
     x0s = [np.array([atm ** 2, 3.0, atm ** 2, 1.0, -0.6])]
     for _ in range(starts - 1):
@@ -192,4 +204,6 @@ def calibrate(S: float, K, T: float, mkt_price, mkt_iv, kind, r: float = 0.0, q:
     err = resid(best.x)
     return {"params": p, "rmse_vol_pts": float(100 * np.sqrt(np.mean(err ** 2))),
             "max_err_vol_pts": float(100 * np.max(np.abs(err))), "n_quotes": int(len(K)),
-            "converged": bool(best.success)}
+            "converged": bool(best.success),
+            "at_bounds": [n for n, v, a, b in zip(PARAM_NAMES, best.x, PARAM_LO, PARAM_HI)
+                          if v <= a + 1e-3 * (b - a) or v >= b - 1e-3 * (b - a)]}
