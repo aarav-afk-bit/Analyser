@@ -120,6 +120,12 @@ Use it to choose strikes, widths and position size. Do not use it to bet on dire
   ```bash
   cd backend && python -m scripts.run_backtest
   ```
+- **Live forecast ledger:** `.github/workflows/forecast-ledger.yml` runs every weekday at 17:17 IST, records
+  the forecast for the next session on the `forecast-ledger` branch and scores the earlier ones
+  (`LEDGER.md` there). It is the only test on data nobody had seen. To run it by hand:
+  ```bash
+  cd backend && python -m scripts.record_forecast --ledger-dir ../ledger
+  ```
 - **Tests:**
   ```bash
   cd backend && pip install -r requirements-dev.txt && python -m pytest

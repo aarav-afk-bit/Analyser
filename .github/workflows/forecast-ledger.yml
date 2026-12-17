@@ -1,0 +1,54 @@
+name: Forecast ledger
+
+# Every weekday evening after the NSE close, record the engine's forecast for the next session on the
+# `forecast-ledger` branch and score the earlier ones. Commits on that branch are the timestamped proof
+# that each forecast was written before its outcome.
+
+on:
+  schedule:
+    - cron: "47 11 * * 1-5"      # 17:17 IST, after the close and Yahoo's end-of-day bar
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forecast-ledger
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Check out the ledger branch (created on first run)
+        run: |
+          if git fetch --depth=1 origin forecast-ledger; then
+            git worktree add ../ledger FETCH_HEAD
+            git -C ../ledger checkout -B forecast-ledger
+          else
+            git worktree add --detach ../ledger
+            git -C ../ledger checkout --orphan forecast-ledger
+            git -C ../ledger rm -rfq .
+          fi
+      - name: Record today's forecast and score earlier ones
+        working-directory: backend
+        run: python -m scripts.record_forecast --ledger-dir ../../ledger
+      - name: Commit and push
+        working-directory: ../ledger
+        run: |
+          git add forecasts.jsonl LEDGER.md summary.json
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Forecast ledger $(date -u +%Y-%m-%d)"
+          git push origin forecast-ledger
