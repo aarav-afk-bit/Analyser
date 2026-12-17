@@ -36,16 +36,17 @@ from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, 
 from .forecaster import QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
-from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_heston, fit_smile,
-                      model_chain, payoff_curve, recommend)
+from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
+                      payoff_curve, recommend)
 from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simulate_daily_to_horizon,
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
 from .options import strike_ladder
-from .quant import heston as heston_model
 from .quant.monte_carlo import path_extremes
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
 from .utils import IST, TradingCalendar, finite, ist_now, safe_float, to_jsonable
+from .options import fit_heston
+from .quant import heston as heston_model
 
 BACKTEST_SUMMARY = Path(__file__).resolve().parents[2] / "backtest" / "summary.json"
 TD = 252
