@@ -347,7 +347,8 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
         "components_ann_pct": {"GJR-GARCH-t": 100 * safe_float(L.get("sig_garch")) * math.sqrt(TD),
                                "HAR-RV-IV": 100 * safe_float(L.get("sig_har")) * math.sqrt(TD),
                                "India VIX × VRP": 100 * safe_float(L.get("sig_vix")) * math.sqrt(TD),
-                               "India VIX (raw)": 100 * safe_float(L.get("sig_vix_raw")) * math.sqrt(TD)},
+                               "India VIX (raw)": 100 * safe_float(L.get("sig_vix_raw")) * math.sqrt(TD),
+                               "Rough vol (RFSV)": 100 * safe_float(L.get("sig_rough")) * math.sqrt(TD)},
         "garch": {**g.params(), "persistence": g.persistence, "half_life_days": g.half_life,
                   "long_run_vol_ann_pct": 100 * g.unconditional_vol,
                   "term_structure_ann_pct": [100 * s * math.sqrt(TD) * kappa for s in term]},
@@ -363,6 +364,22 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
         out["read"] = ("Forecast vol well below India VIX — option premium looks rich (but see the backtest note)"
                        if ratio < 0.85 else "Forecast vol above India VIX — option premium looks cheap"
                        if ratio > 1.1 else "Forecast vol close to India VIX — premium roughly fair")
+    rf = getattr(fm, "rough", None)
+    if rf:
+        from .forecaster import MetaConfig
+        in_blend = "rough" in MetaConfig().vol_candidates
+        out["rough"] = {
+            "H": float(rf["H"]), "H_naive": float(rf["H_naive"]), "nu": float(rf["nu"]), "in_blend": in_blend,
+            "forecast_ann_pct": 100 * safe_float(L.get("sig_rough")) * math.sqrt(TD),
+            "read": ((f"Volatility is rough: log-volatility increments scale with a Hurst exponent H ≈ {rf['H']:.2f} "
+                      "(0.50 would be ordinary Brownian motion; from daily ranges the estimate is uncertain by about "
+                      "±0.05), so volatility shocks fade as a power law rather than exponentially as in GARCH. ")
+                     if rf["H"] < 0.25 else
+                     (f"Log-volatility has a Hurst exponent H ≈ {rf['H']:.2f}, not especially rough by the usual "
+                      "standard (about 0.1 in equity indices). ")
+                     + ("The RFSV forecast is one of the blended candidates."
+                        if in_blend else "The RFSV forecast is shown for comparison only: in the 10-year test it did "
+                        "not beat HAR-RV-IV on the dev half, so it is not in the blend."))}
     return out
 
 
@@ -635,6 +652,9 @@ def write_note(d: dict) -> str:
               "holidays let news pile up, so those sessions move more)" if finite(vol.get("break_multiplier"))
               and abs(vol["break_multiplier"] - 1) >= 0.03 else "") + ".",
            f"- Jumps (|move| > 3 robust σ): {_f(vol['jumps']['jumps_per_year'], 1)} per year, average {_f(100 * vol['jumps']['jump_mean'], 2, True, True)}."]
+    if vol.get("rough"):
+        md.append(f"- {vol['rough']['read']} RFSV forecast "
+                  f"{_f(vol['rough']['forecast_ann_pct'], 1)}% annualised.")
 
     md += ["", "## Options desk", "",
            f"Expiry {opt['expiry']} ({opt['sessions_to_expiry']} sessions incl. session 1) · chain: "

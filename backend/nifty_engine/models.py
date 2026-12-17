@@ -34,6 +34,7 @@ from scipy.stats import norm
 
 from .data import ASIA_OPEN_CUES, MarketData, asia_open_gap
 from .quant.markov import GaussianHMM, ReturnMarkovChain
+from .quant import rough_vol
 from .quant.volatility import (GarchResult, daily_variance_proxy, fit_gjr_garch,
                                garch_conditional_vol)
 from .technical import compute_indicators, composite_series
@@ -203,6 +204,7 @@ class FittedModels:
     har: dict
     vrp: float
     gap_share: float
+    rough: dict | None = None
 
 
 class ModelSuite:
@@ -286,13 +288,15 @@ class ModelSuite:
 
         har = self._fit_har(F, end)
         vrp = self._vrp(F, end)
+        rough = self._fit_rough(F, end)
         g2 = (F["gap"] ** 2).to_numpy()[max(1, end - 500):end + 1]
         r2 = (F["r"] ** 2).to_numpy()[max(1, end - 500):end + 1]
         gap_share = float(np.clip(np.nansum(g2) / max(np.nansum(r2), 1e-12), 0.05, 0.8))
 
         fm = FittedModels(end=end, garch=garch, markov=mk, hmm=hmm, kalman_params=kal, ar=ar,
                           logistic=logistic, technical=technical, mean_rev=mean_rev,
-                          global_cues=global_cues, gap=gap, har=har, vrp=vrp, gap_share=gap_share)
+                          global_cues=global_cues, gap=gap, har=har, vrp=vrp, gap_share=gap_share,
+                          rough=rough)
         self._prev = fm
         return fm
 
@@ -327,6 +331,51 @@ class ModelSuite:
             if np.isfinite(vix[i]) and vix[i] > 0:
                 ratios.append(fv / vix[i])
         return float(np.clip(np.median(ratios), 0.5, 1.2)) if len(ratios) > 20 else 0.85
+
+    @staticmethod
+    def _fit_rough(F: pd.DataFrame, end: int, memory: int = 500) -> dict | None:
+        """Rough-volatility (RFSV) forecaster: Hurst exponent from the last ~10 years of log-variance
+        increments (noise-corrected), the RFSV power-law forecast of log variance, and a HAR-style
+        regression of next-day log variance on it (plus log implied variance when India VIX exists)."""
+        lrv = np.log(F["rv"].clip(lower=1e-10)).to_numpy()[:end + 1]
+        if end < memory + 300:
+            return None
+        est = rough_vol.estimate_hurst(0.5 * lrv[max(0, end - 2500):])
+        if not np.isfinite(est["H"]):
+            return None
+        lo = max(0, end - 1500 - memory)
+        pred = rough_vol.rfsv_log_forecast(lrv[lo:], est["H"], memory)
+        win = slice(max(memory, end - 1500) - lo, end - lo)          # origins whose next-day rv is known
+        y = np.roll(lrv[lo:], -1)[win]
+        liv = np.log((F["vix"] / 100) ** 2 / TD).to_numpy()[:end + 1][lo:]
+        with_iv = bool(np.isfinite(liv[win]).sum() >= 500)
+        X = np.column_stack([pred[win]] + ([liv[win]] if with_iv else []))
+        coef, tstat, sd, _ = ridge_ols(X, y, lam=0.0)
+        return {**est, "coef": coef, "t": tstat, "resid_var": sd ** 2, "with_iv": with_iv, "memory": memory,
+                "weights": rough_vol.rfsv_weights(est["H"], memory)}
+
+    @staticmethod
+    def rough_next(F: pd.DataFrame, t: int, fm: FittedModels) -> float:
+        rf = fm.rough
+        if not rf:
+            return float("nan")
+        mem = rf["memory"]
+        if t + 1 < mem:
+            return float("nan")
+        xs = np.log(F["rv"].clip(lower=1e-10)).to_numpy()[t - mem + 1:t + 1][::-1].copy()   # lag 0 first
+        if not np.isfinite(xs).any():
+            return float("nan")
+        for k in range(len(xs) - 2, -1, -1):          # a missing day takes the value of the day before it
+            if not np.isfinite(xs[k]):
+                xs[k] = xs[k + 1]
+        xs = np.where(np.isfinite(xs), xs, np.nanmean(xs))
+        x = [1.0, float(rf["weights"] @ xs)]
+        if rf["with_iv"]:
+            vix = F["vix"].to_numpy()[t]
+            if not np.isfinite(vix) or vix <= 0:
+                return float("nan")
+            x.append(np.log((vix / 100) ** 2 / TD))
+        return float(np.sqrt(np.exp(np.array(x) @ rf["coef"] + 0.5 * rf["resid_var"])))
 
     # ── prediction (rows ≤ t) ────────────────────────────────────────────
     def predict(self, F: pd.DataFrame, t: int, fm: FittedModels) -> dict:
@@ -384,6 +433,7 @@ class ModelSuite:
         vix = F["vix"].to_numpy()[t]
         out["sig_vix"] = (vix / 100 / np.sqrt(TD) * fm.vrp) if np.isfinite(vix) and np.isfinite(fm.vrp) else np.nan
         out["sig_vix_raw"] = vix / 100 / np.sqrt(TD) if np.isfinite(vix) else np.nan
+        out["sig_rough"] = self.rough_next(F, t, fm)
         return out
 
     @staticmethod
