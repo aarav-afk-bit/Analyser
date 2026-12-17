@@ -4,6 +4,7 @@ FastAPI backend for the stock analyzer and the NIFTY 50 engine.
   /api/analyze              single-stock analysis (original project)
   /api/nifty                NIFTY 50 analyst note: forecast, Monte Carlo, options desk …
   /api/nifty/backtest       the 10-year walk-forward backtest summary and report
+  /api/nifty/overfitting    the overfitting and leakage audit of that backtest
   /api/earnings-call        earnings-call transcript analyser
   /api/management/*         Management Watch scoring
 
@@ -197,6 +198,18 @@ def nifty_backtest():
     except (OSError, ValueError):
         raise HTTPException(status_code=404, detail="No backtest found. Run: python -m scripts.run_backtest")
     report = (BACKTEST_DIR / "BACKTEST_REPORT.md").read_text() if (BACKTEST_DIR / "BACKTEST_REPORT.md").exists() else ""
+    return {"summary": summary, "report_markdown": report}
+
+
+@app.get("/api/nifty/overfitting")
+def nifty_overfitting():
+    """The overfitting and leakage audit (scripts/overfit_check.py): summary JSON and the markdown report."""
+    d = BACKTEST_DIR / "overfitting"
+    try:
+        summary = json.loads((d / "overfitting_summary.json").read_text())
+    except (OSError, ValueError):
+        raise HTTPException(status_code=404, detail="No overfitting audit found. Run: python -m scripts.overfit_check")
+    report = (d / "OVERFITTING_REPORT.md").read_text() if (d / "OVERFITTING_REPORT.md").exists() else ""
     return {"summary": summary, "report_markdown": report}
 
 
