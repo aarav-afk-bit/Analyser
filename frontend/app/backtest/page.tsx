@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Panel, Stat } from "../components/Panel";
 import { Markdown } from "../components/Markdown";
 import { fmt, prob } from "../format";
+import { LiveLedger } from "./LiveLedger";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -34,6 +35,7 @@ export default function BacktestPage() {
             test period.
           </p>
         </div>
+        <LiveLedger />
         {err && <div className="bg-bear/10 border border-bear/30 rounded-lg px-4 py-3 text-sm text-bear font-mono">⚠ {err}</div>}
         {res && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
