@@ -35,6 +35,7 @@ import pandas as pd
 
 from .config import CostModel, MarketConventions, RiskConfig
 from .data import CHAIN_COLUMNS, OptionChain
+from .quant import heston
 from .quant.black_scholes import bs_greeks, bs_price, implied_vol
 
 
@@ -192,6 +193,45 @@ def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketCon
         out["smile_read"] = (f"Fitted smile on {sm['n_quotes']} out-of-the-money quotes (fit error "
                              f"{sm['rmse_vol_pts']:.2f} vol pts): IV {100 * sm['iv_down_1sd']:.1f}% one σ below the "
                              f"forward, {100 * sm['atm_iv']:.1f}% at the money, {100 * sm['iv_up_1sd']:.1f}% one σ above.")
+    return out
+
+
+def fit_heston(chain: OptionChain, spot: float, T: float, market: MarketConventions, min_quotes: int = 8,
+               min_premium: float = 0.5) -> dict | None:
+    """Calibrate the Heston stochastic-volatility model to the chain's out-of-the-money quotes.
+
+    Puts below the forward and calls above it, premiums of at least `min_premium` points, IV between 1% and
+    300%. Returns the parameters, the fit error in vol points and a plain-language read, or None for model
+    chains and chains with fewer than `min_quotes` usable quotes."""
+    if chain.is_model:
+        return None
+    r, q = market.risk_free_rate, market.dividend_yield
+    F = spot * math.exp((r - q) * T)
+    K, prem, iv, kind = [], [], [], []
+    for _, row in chain.table.iterrows():
+        k = float(row["strike"])
+        side = "pe" if k < F else "ce"
+        v, m = row.get(f"{side}_iv"), _mid(row, side)
+        if pd.notna(v) and 1.0 < v < 300.0 and np.isfinite(m) and m >= min_premium:
+            K.append(k)
+            prem.append(m)
+            iv.append(v / 100)
+            kind.append("put" if side == "pe" else "call")
+    if len(K) < min_quotes:
+        return None
+    fit = heston.calibrate(spot, K, T, prem, iv, kind, r, q)
+    if fit is None:
+        return None
+    p = fit["params"]
+    out = {**{k: float(v) for k, v in p.as_dict().items()}, "rmse_vol_pts": fit["rmse_vol_pts"],
+           "max_err_vol_pts": fit["max_err_vol_pts"], "n_quotes": fit["n_quotes"], "converged": fit["converged"],
+           "spot_vol": math.sqrt(p.v0), "long_run_vol": math.sqrt(p.theta),
+           "half_life_days": math.log(2) / p.kappa * 252}
+    out["read"] = (f"Heston fit on {fit['n_quotes']} quotes (error {fit['rmse_vol_pts']:.2f} vol pts): instantaneous vol "
+                   f"{100 * out['spot_vol']:.1f}%, vol-of-vol {p.sigma:.2f}, price–vol correlation {p.rho:+.2f}"
+                   + (" — the market prices sharp volatility spikes on falls" if p.rho < -0.5 else "")
+                   + ". With one expiry the mean-reversion speed and long-run level are only loosely pinned down.")
+    out["_params"] = p
     return out
 
 

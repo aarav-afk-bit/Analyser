@@ -36,12 +36,13 @@ from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, 
 from .forecaster import QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
-from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
-                      payoff_curve, recommend)
+from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_heston, fit_smile,
+                      model_chain, payoff_curve, recommend)
 from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simulate_daily_to_horizon,
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
 from .options import strike_ladder
+from .quant import heston as heston_model
 from .quant.monte_carlo import path_extremes
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
 from .utils import IST, TradingCalendar, finite, ist_now, safe_float, to_jsonable
@@ -431,6 +432,19 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
     vol_ratio = fc_vol_ann / atm_iv if atm_iv > 0 else 1.0
 
     ladder = strike_ladder(chain, spot, T, mkt, atm_iv, S_exp, path_high, path_low, move_sigma)
+    hes = None
+    if not chain.is_model:
+        try:
+            hes = fit_heston(chain, spot, T, mkt)
+        except Exception as e:  # a failed fit must never take the desk down
+            notes.append(f"Heston calibration failed ({e}).")
+    if hes:
+        pk = hes.pop("_params")
+        p_h = heston_model.prob_above(spot, [row["strike"] for row in ladder], T, pk, mkt.risk_free_rate,
+                                      mkt.dividend_yield)
+        for row, ph in zip(ladder, p_h):
+            row["p_above_heston"] = float(ph)
+        info["heston"] = hes
     strategies = build_candidates(chain, spot, T, atm_iv, mkt, move_sigma)
     beta = _iv_beta(wf.frame)
     for st in strategies:
@@ -647,6 +661,8 @@ def write_note(d: dict) -> str:
         md.append(f"PCR (OI) {_f(a['pcr_oi'], 2)} — {a.get('pcr_read', '')}; max pain {_f(a.get('max_pain'))}.")
     if a.get("smile_read"):
         md.append(a["smile_read"])
+    if a.get("heston"):
+        md.append(a["heston"]["read"])
     if opt["recommendations"]:
         for i, r in enumerate(opt["recommendations"], 1):
             sz = r["sizing"]

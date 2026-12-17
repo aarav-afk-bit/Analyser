@@ -264,6 +264,12 @@ export function OptionsDesk({ d }: { d: NiftyData }) {
               value={`${fmt(a.smile.iv_down_1sd * 100, 1)} / ${fmt(a.smile.atm_iv * 100, 1)} / ${fmt(a.smile.iv_up_1sd * 100, 1)}%`}
             />
           )}
+          {a.heston && (
+            <>
+              <Stat label="Heston: spot vol / vol-of-vol / ρ" value={`${fmt(a.heston.spot_vol * 100, 1)}% / ${fmt(a.heston.sigma, 2)} / ${fmt(a.heston.rho, 2)}`} />
+              <Stat label="Heston fit error" value={`${fmt(a.heston.rmse_vol_pts, 2)} vol pts`} />
+            </>
+          )}
           {a.oi_note && <p className="text-[11px] text-faint mt-1">{a.oi_note}</p>}
           <div className="mt-3 text-xs text-ink">
             View: <span className="text-amber">{o.view_direction}</span> · {o.view_volatility}
@@ -595,6 +601,7 @@ export function NiftyChart({ data }: { data: Record<string, any>[] }) {
 export function StrikeLadder({ d }: { d: NiftyData }) {
   const rows: LadderRow[] = d.options.strike_ladder ?? [];
   if (!rows.length) return null;
+  const hasHeston = rows.some((r) => isNum(r.p_above_heston));
   return (
     <Panel title="Strike ladder to expiry" eyebrow={`Engine vs market · expiry ${d.options.expiry}`}>
       <div className="overflow-x-auto scrollbar-thin">
@@ -604,6 +611,7 @@ export function StrikeLadder({ d }: { d: NiftyData }) {
               <th className="py-1.5 pr-3 font-normal text-right">Strike</th>
               <th className="py-1.5 pr-3 font-normal text-right">P(above) engine</th>
               <th className="py-1.5 pr-3 font-normal text-right">P(above) market</th>
+              {hasHeston && <th className="py-1.5 pr-3 font-normal text-right">P(above) Heston</th>}
               <th className="py-1.5 pr-3 font-normal text-right">Engine − market</th>
               <th className="py-1.5 pr-3 font-normal text-right">P(touch) engine</th>
               <th className="py-1.5 font-normal text-right">P(touch) market ≈</th>
@@ -615,6 +623,7 @@ export function StrikeLadder({ d }: { d: NiftyData }) {
                 <td className={`py-1.5 pr-3 text-right ${r.side === "above" ? "text-bear/90" : "text-bull/90"}`}>{pts(r.strike)}</td>
                 <td className="py-1.5 pr-3 text-right text-ink">{prob(r.p_above_engine)}</td>
                 <td className="py-1.5 pr-3 text-right text-muted">{prob(r.p_above_market)}</td>
+                {hasHeston && <td className="py-1.5 pr-3 text-right text-muted">{prob(r.p_above_heston)}</td>}
                 <td className={`py-1.5 pr-3 text-right ${Math.abs(r.edge_pp) < 3 ? "text-faint" : r.edge_pp > 0 ? "text-bull" : "text-bear"}`}>
                   {r.edge_pp > 0 ? "+" : ""}
                   {fmt(r.edge_pp, 1)}pp
@@ -631,6 +640,7 @@ export function StrikeLadder({ d }: { d: NiftyData }) {
         {d.options.chain_is_model ? " — here from MODEL prices, not live quotes" : ""}. Engine probabilities come from its
         own simulated paths. Gaps in the wings mostly reflect forecast volatility vs implied volatility, not direction.
         Market touch odds use the 2× reflection approximation.
+        {hasHeston ? " The Heston column is the same risk-neutral probability from a stochastic-volatility model fitted to the whole chain; where it differs from the market column, individual quotes are out of line with a smooth arbitrage-free surface." : ""}
       </p>
     </Panel>
   );
