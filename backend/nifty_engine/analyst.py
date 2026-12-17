@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from .backtest import direction_block
 from .config import EngineConfig
@@ -43,6 +44,7 @@ from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simula
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
 from .options import strike_ladder
 from .quant.monte_carlo import path_extremes
+from .quant import evt
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
 from .utils import IST, TradingCalendar, finite, ist_now, safe_float, to_jsonable
 
@@ -323,6 +325,60 @@ def regimes(wf) -> dict:
             "note": ("The Markov chain is the only price model whose 10-year out-of-sample information coefficient is "
                      "statistically significant (and it is small). Regime labels describe volatility well; their "
                      "directional content is weak.")}
+
+
+def tail_risk(wf, fc: dict, lot_size: int, window: int = 1500, min_resid: int = 250) -> dict | None:
+    """Conditional EVT (McNeil & Frey 2000) for the next session: a generalised Pareto tail fitted to the
+    engine's own standardised forecast errors (r − μ)/σ beyond their 10% quantiles, scaled by tomorrow's
+    μ and σ. Gives 1% and 0.5% Value-at-Risk and Expected Shortfall on both sides. The 10-year test
+    (backtest/experiments/evt-tail-risk.md) found Gaussian 1% VaR breached too often; this passed."""
+    R = wf.records
+    need = {"r1", "mu1", "sigma1"}
+    if not need.issubset(R.columns):
+        return None
+    e = ((R["r1"] - R["mu1"]) / R["sigma1"]).to_numpy(dtype=float)
+    e = e[np.isfinite(e)][-window:]
+    if len(e) < min_resid:
+        return None
+    L = R.iloc[-1]
+    mu, sig = float(L["mu1"]), float(L["sigma1"])
+    ref = float(fc["session1"]["reference_close"])
+    probs = [0.01, 0.005]
+    lo = evt.gpd_tail(-e, probs)
+    hi = evt.gpd_tail(e, probs)
+
+    def pts(z):                                     # standardised move → index points from the reference close
+        return ref * (math.exp(mu + sig * z) - 1)
+
+    levels = []
+    for j, p in enumerate(probs):
+        zg = float(norm.ppf(p))
+        levels.append({"prob": p,
+                       "var_down_pts": -pts(-lo["var"][j]), "es_down_pts": -pts(-lo["es"][j]),
+                       "var_up_pts": pts(hi["var"][j]), "es_up_pts": pts(hi["es"][j]),
+                       "gauss_var_down_pts": -pts(zg), "gauss_var_up_pts": pts(-zg)})
+    l1 = levels[0]
+    out = {"n_residuals": int(len(e)), "window": window, "reference_close": ref,
+           "xi_down": float(lo["xi"]), "xi_down_se": float(lo["xi_se"]), "xi_up": float(hi["xi"]),
+           "xi_up_se": float(hi["xi_se"]), "levels": levels,
+           "es_down_rupees_per_futures_lot": l1["es_down_pts"] * lot_size,
+           "es_up_rupees_per_futures_lot": l1["es_up_pts"] * lot_size}
+    shape = ("significantly above zero: a power-law tail even after volatility scaling"
+             if lo["xi"] > 2 * lo["xi_se"] else
+             "significantly below zero: so far the largest errors have been bounded, a thinner tail than "
+             "exponential" if lo["xi"] < -2 * lo["xi_se"] else
+             "not significantly different from zero: an exponential-type tail after volatility scaling")
+    out["read"] = (
+        f"1-in-100 session (EVT, {len(e)} past forecast errors): a fall of {l1['var_down_pts']:.0f} points or more, "
+        f"averaging {l1['es_down_pts']:.0f} when it happens (a normal distribution would say "
+        f"{l1['gauss_var_down_pts']:.0f}); upside {l1['var_up_pts']:.0f} / {l1['es_up_pts']:.0f}. "
+        f"Lower-tail index ξ = {lo['xi']:.2f} ± {lo['xi_se']:.2f}"
+        + f" ({shape}). "
+        + f"Expected shortfall of one futures lot on a 1-in-100 down day: ₹{out['es_down_rupees_per_futures_lot']:,.0f}.")
+    if len(e) < window:
+        out["read"] += (f" Fitted on {len(e)} errors; the backtest used {window}, so treat the far tail "
+                        "(0.5%) as approximate.")
+    return out
 
 
 def vol_desk(wf, md: MarketData, fc: dict) -> dict:
@@ -636,6 +692,9 @@ def write_note(d: dict) -> str:
               and abs(vol["break_multiplier"] - 1) >= 0.03 else "") + ".",
            f"- Jumps (|move| > 3 robust σ): {_f(vol['jumps']['jumps_per_year'], 1)} per year, average {_f(100 * vol['jumps']['jump_mean'], 2, True, True)}."]
 
+    tr = vol.get("tail_risk")
+    if tr:
+        md.append(f"- Tail risk: {tr['read']}")
     md += ["", "## Options desk", "",
            f"Expiry {opt['expiry']} ({opt['sessions_to_expiry']} sessions incl. session 1) · chain: "
            f"{'MODEL (Black-Scholes from VIX)' if opt['chain_is_model'] else opt['chain_source']} · ATM IV "
@@ -803,6 +862,11 @@ def run_nifty_analysis(source: str = "yahoo", *, md: MarketData | None = None, n
             ctx["warnings"].append(chain_err)
 
         vol = vol_desk(wf, md_fit, fc)
+        try:
+            vol["tail_risk"] = tail_risk(wf, fc, cfg.market.lot_size)
+        except (ValueError, FloatingPointError) as e:     # too few or degenerate residuals
+            vol["tail_risk"] = None
+            ctx["warnings"].append(f"EVT tail-risk fit skipped ({e}).")
         pre_info = None
         if chain is not None:
             try:
