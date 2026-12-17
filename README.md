@@ -116,15 +116,15 @@ Use it to choose strikes, widths and position size. Do not use it to bet on dire
   python -m nifty_engine --mode live --spot 25650      # during market hours
   python -m nifty_engine --source synthetic             # offline demo on simulated data
   ```
-- **Re-run the backtest** (about a minute; writes `backtest/`):
-  ```bash
-  cd backend && python -m scripts.run_backtest
-  ```
 - **Live forecast ledger:** `.github/workflows/forecast-ledger.yml` runs every weekday at 17:17 IST, records
   the forecast for the next session on the `forecast-ledger` branch and scores the earlier ones
   (`LEDGER.md` there). It is the only test on data nobody had seen. To run it by hand:
   ```bash
   cd backend && python -m scripts.record_forecast --ledger-dir ../ledger
+  ```
+- **Re-run the backtest** (about a minute; writes `backtest/`):
+  ```bash
+  cd backend && python -m scripts.run_backtest
   ```
 - **Tests:**
   ```bash
