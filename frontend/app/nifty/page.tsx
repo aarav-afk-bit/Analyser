@@ -234,7 +234,7 @@ export default function NiftyPage() {
                       {" "}· cues:{" "}
                       {Object.entries(d.forecast.gap.cues)
                         .filter(([, v]) => isNum(v))
-                        .map(([k, v]) => `${{ g_sp: "S&P", g_nq: "Nasdaq", g_fx: "USD/INR", g_oil: "Brent" }[k] ?? k} ${((v as number) * 100).toFixed(2)}%`)
+                        .map(([k, v]) => `${{ g_sp: "S&P", g_nq: "Nasdaq", g_fx: "USD/INR", g_oil: "Brent", a_nk: "Nikkei open", a_hs: "Hang Seng open" }[k] ?? k} ${((v as number) * 100).toFixed(2)}%`)
                         .join(", ")}
                     </span>
                   )}

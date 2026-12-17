@@ -43,12 +43,18 @@ GLOBAL_SYMBOLS = {
     "dxy": "DX-Y.NYB",
 }
 
+# Asian indices whose opening print is known before NSE opens at 09:15 IST:
+# Nikkei 225 opens at 09:00 JST (05:30 IST), Hang Seng at 09:30 HKT (07:00 IST).
+# Their opening gap on the NSE session's own date is a legitimate pre-open cue.
+ASIA_OPEN_CUES = {"nikkei": "a_nk", "hangseng": "a_hs"}
+
 
 @dataclass
 class MarketData:
     nifty: pd.DataFrame                     # Open, High, Low, Close, Volume (DatetimeIndex, tz-naive)
     vix: pd.Series | None = None            # India VIX close
     globals: dict[str, pd.Series] = field(default_factory=dict)  # name -> close series
+    global_opens: dict[str, pd.Series] = field(default_factory=dict)  # name -> open series (Asian cues)
     source: str = "unknown"
     is_synthetic: bool = False
     fetched_at: dt.datetime = field(default_factory=ist_now)
@@ -146,13 +152,33 @@ class YahooProvider:
         except Exception as e:
             notes.append(f"India VIX unavailable ({e}); implied-vol inputs fall back to realised vol.")
         glob: dict[str, pd.Series] = {}
+        opens: dict[str, pd.Series] = {}
         if include_globals:
             for name, sym in GLOBAL_SYMBOLS.items():
                 try:
-                    glob[name] = _clean_series(clean_ohlcv(self._download(sym))["Close"])
+                    bars = clean_ohlcv(self._download(sym))
+                    glob[name] = _clean_series(bars["Close"])
+                    if name in ASIA_OPEN_CUES:
+                        opens[name] = _clean_series(bars["Open"])
                 except Exception as e:
                     notes.append(f"{name} ({sym}) unavailable: {e}")
-        return MarketData(nifty=nifty, vix=vix, globals=glob, source="yahoo", notes=notes)
+        return MarketData(nifty=nifty, vix=vix, globals=glob, global_opens=opens, source="yahoo", notes=notes)
+
+
+def asia_open_gap(open_: pd.Series, close: pd.Series) -> pd.Series:
+    """Log opening gap of an Asian index, dated by its own session: ln(open_x / close_prev).
+
+    A bar is dropped when its open equals the previous close (no opening print yet) or equals its own
+    close: `clean_ohlcv` fills a missing open with the close, and the close of an Asian session is
+    printed after NSE opens, so using it would leak later information into the pre-open forecast."""
+    o = open_.dropna()
+    c = close.dropna()
+    prev = c.shift(1).reindex(o.index)
+    same = c.reindex(o.index)
+    g = np.log(o / prev)
+    filled = np.abs(np.log(o / same)) < 1e-9
+    g = g[np.isfinite(g) & (g.abs() > 1e-7) & ~filled.fillna(False)]
+    return g.clip(-0.15, 0.15)
 
 
 # ── CSV ─────────────────────────────────────────────────────────────────────

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nifty_engine.backtest import full_evaluation, wilson  # noqa: E402
 from nifty_engine.backtest_report import render_markdown  # noqa: E402
-from nifty_engine.data import (GLOBAL_SYMBOLS, MarketData, YahooProvider, _clean_series,  # noqa: E402
+from nifty_engine.data import (ASIA_OPEN_CUES, GLOBAL_SYMBOLS, MarketData, YahooProvider, _clean_series,  # noqa: E402
                                clean_ohlcv)
 from nifty_engine.forecaster import MetaConfig, meta_combine, run_walk_forward  # noqa: E402
 from nifty_engine.models import ModelSuite, build_frame  # noqa: E402
@@ -41,7 +41,8 @@ def load_csv_dir(d: Path) -> MarketData:
     nifty = rd("nifty")
     vix = _clean_series(rd("vix")["Close"]) if (d / "vix.csv").exists() else None
     glob = {k: _clean_series(rd(k)["Close"]) for k in GLOBAL_SYMBOLS if (d / f"{k}.csv").exists()}
-    return MarketData(nifty=nifty, vix=vix, globals=glob, source=f"Yahoo Finance daily bars ({d.name} CSV cache)")
+    opens = {k: _clean_series(rd(k)["Open"]) for k in ASIA_OPEN_CUES if (d / f"{k}.csv").exists()}
+    return MarketData(nifty=nifty, vix=vix, globals=glob, global_opens=opens, source=f"Yahoo Finance daily bars ({d.name} CSV cache)")
 
 
 def high_low_eval(R: pd.DataFrame, F: pd.DataFrame, paths: int = 2000) -> dict:
@@ -143,7 +144,8 @@ def main():
         "generated_at": now.strftime("%Y-%m-%d %H:%M IST"),
         "refit_every": args.refit_every, "warmup": args.warmup,
         "data_note": f"{md.source}; NIFTY {F.index[0].date()}→{F.index[-1].date()} ({len(F)} sessions), India VIX, "
-                     "S&P 500, Nasdaq, USD/INR, Brent. Prices are index levels (no dividends).",
+                     "S&P 500, Nasdaq, USD/INR, Brent, Nikkei 225 and Hang Seng opening gaps. Prices are index levels "
+                     "(no dividends).",
         "data_issues": issues,
         "post_hoc_changes": [
             "Evaluation only (no model change): the first run scored the pre-open view from the open to the close by "
@@ -170,8 +172,9 @@ def main():
             "Index levels, not tradeable prices: futures basis, dividends, impact costs and slippage are approximated or ignored.",
             "Historical option quotes are not available here, so the options test prices straddles with Black-Scholes "
             "at India VIX (a 30-day index). Real weekly ATM IVs, skew, bid-ask spreads and expiry-day effects differ.",
-            "The pre-open mode assumes S&P 500 / Nasdaq / USD-INR / Brent closes dated before the NSE session are "
-            "known at 09:15 IST; it does not use GIFT Nifty or Asian markets that trade during the Indian morning.",
+            "The pre-open mode assumes S&P 500 / Nasdaq / USD-INR / Brent closes dated before the NSE session, and "
+            "the Nikkei 225 (05:30 IST) and Hang Seng (07:00 IST) opening prints of that morning, are known at "
+            "09:15 IST. It does not use GIFT Nifty, and Yahoo's Asian 'Open' is taken at face value.",
             "Ten years contain a handful of crises (2020 COVID crash, 2022 rate shock). Results in calm years and "
             "crisis years differ — see the year-by-year table.",
             "Past calibration does not guarantee future calibration. Re-run this backtest periodically.",
