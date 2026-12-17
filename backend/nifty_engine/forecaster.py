@@ -56,12 +56,12 @@ class MetaConfig:
     min_history: int = 120
     max_abs_z: float = 0.35
     vol_window: int = 250
-    break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
-    break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
     # volatility forecasts blended by inverse trailing QLIKE; each name reads column sig_<name>.
     # "rough" (RFSV, quant/rough_vol.py) is recorded but left out by default: see
     # backtest/experiments/rough-vol.md for the dev/holdout test.
     vol_candidates: tuple = ("garch", "har", "vix")
+    break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
+    break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
 
 
 def break_bucket(cal_days) -> np.ndarray:
