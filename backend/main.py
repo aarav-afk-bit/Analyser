@@ -29,6 +29,7 @@ from nifty_engine.earnings_call import analyze_transcript, to_markdown as transc
 from nifty_engine.fundamental import load_constituents
 from nifty_engine.management import score_company, template as management_template, watchlist
 from nifty_engine.utils import to_jsonable
+from ttl_cache import TTLCache
 
 app = FastAPI(title="Stock Analyzer API", version="1.1.0")
 
@@ -48,11 +49,13 @@ app.add_middleware(
 
 TICKER_RE = re.compile(r"^[A-Za-z0-9\.\-\^=]{1,15}$")
 
-# Very small in-memory cache so repeated requests for the same ticker within
-# a few minutes don't re-run the whole (slow) pipeline. Fine for a single
-# server instance; swap for Redis if you scale to multiple instances.
-_CACHE: dict[str, tuple[float, dict]] = {}
+# Small in-memory caches so repeated requests within a few minutes don't re-run the whole (slow) pipeline.
+# Entries expire and the number kept is capped, so memory stays bounded. Fine for a single server instance;
+# swap for Redis if you scale to multiple instances.
+_CACHE = TTLCache(max_entries=int(os.environ.get("ANALYZE_CACHE_ENTRIES", "64")))
 _CACHE_TTL_SECONDS = 5 * 60
+_STARTED = time.time()
+_LAST_NIFTY_RUN: dict = {}
 
 
 class AnalyzeResponse(BaseModel):
@@ -80,12 +83,10 @@ def analyze(
         raise HTTPException(status_code=400, detail="Invalid ticker format")
 
     cache_key = f"{ticker}:{backtest_days}"
-    now = time.time()
 
-    if not fresh and cache_key in _CACHE:
-        cached_at, cached_result = _CACHE[cache_key]
-        if now - cached_at < _CACHE_TTL_SECONDS:
-            return {**cached_result, "cached": True}
+    cached_result = None if fresh else _CACHE.get(cache_key)
+    if cached_result is not None:
+        return {**cached_result, "cached": True}
 
     news_api_key = os.environ.get("NEWS_API_KEY")
     result = run_analysis(ticker, news_api_key=news_api_key, backtest_days=backtest_days)
@@ -97,19 +98,25 @@ def analyze(
         _CACHE.pop(cache_key, None)
         return {**result, "cached": False}
 
-    _CACHE[cache_key] = (now, result)
+    _CACHE.set(cache_key, result, _CACHE_TTL_SECONDS)
     return {**result, "cached": False}
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "healthy"}
+    """Liveness plus what an operator needs: uptime, deployed commit, cache use and the last NIFTY run."""
+    commit = os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or ""
+    return {"status": "healthy", "version": app.version, "commit": commit[:12] or None,
+            "uptime_seconds": round(time.time() - _STARTED),
+            "caches": {"analyze": _CACHE.stats(), "nifty": _NIFTY_CACHE.stats()},
+            "nifty_last_run": _LAST_NIFTY_RUN or None,
+            "backtest_report": (BACKTEST_DIR / "summary.json").exists()}
 
 
 # ── NIFTY 50 engine ───────────────────────────────────────────
 
 BACKTEST_DIR = Path(__file__).resolve().parent.parent / "backtest"
-_NIFTY_CACHE: dict[str, tuple[float, dict]] = {}
+_NIFTY_CACHE = TTLCache(max_entries=int(os.environ.get("NIFTY_CACHE_ENTRIES", "16")))
 _NIFTY_LOCK = threading.Lock()
 MAX_TEXT = 600_000  # characters accepted for transcripts / option-chain CSVs
 
@@ -141,14 +148,14 @@ class NiftyResponse(BaseModel):
 def _run_nifty(req: NiftyRequest) -> dict:
     key = json.dumps(req.model_dump(exclude={"fresh"}), sort_keys=True)
     ttl = 60 if req.mode == "live" or req.spot else 5 * 60
-    now = time.time()
-    hit = _NIFTY_CACHE.get(key)
-    if hit and not req.fresh and now - hit[0] < ttl:
-        return {**hit[1], "cached": True}
+    hit = None if req.fresh else _NIFTY_CACHE.get(key, max_age=ttl)
+    if hit is not None:
+        return {**hit, "cached": True}
     with _NIFTY_LOCK:  # one heavy run at a time; a queued identical request then hits the cache
-        hit = _NIFTY_CACHE.get(key)
-        if hit and not req.fresh and time.time() - hit[0] < ttl:
-            return {**hit[1], "cached": True}
+        hit = None if req.fresh else _NIFTY_CACHE.get(key, max_age=ttl)
+        if hit is not None:
+            return {**hit, "cached": True}
+        t0 = time.time()
         out = run_nifty_analysis(
             req.source, mode=req.mode, spot=req.spot, capital=req.capital, risk_pct=req.risk_pct,
             max_lots=req.max_lots, pe=req.pe, pb=req.pb, dy=req.dy, gsec=req.gsec,
@@ -156,8 +163,12 @@ def _run_nifty(req: NiftyRequest) -> dict:
             include_constituents=req.constituents)
         out.pop("trace", None)
         result = {"report_text": out.get("report_text") or "", "data": out.get("data"), "error": out.get("error")}
+        _LAST_NIFTY_RUN.clear()
+        _LAST_NIFTY_RUN.update({"finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                "seconds": round(time.time() - t0, 1), "source": req.source,
+                                "ok": not result["error"], "error": (result["error"] or "")[:300] or None})
         if not result["error"]:
-            _NIFTY_CACHE[key] = (time.time(), result)
+            _NIFTY_CACHE.set(key, result, ttl)
         return {**result, "cached": False}
 
 
