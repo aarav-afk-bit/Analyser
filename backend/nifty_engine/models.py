@@ -206,8 +206,9 @@ class FittedModels:
 
 
 class ModelSuite:
-    def __init__(self, n_markov: int = 5, n_hmm: int = 3, seed: int = 0):
+    def __init__(self, n_markov: int = 5, n_hmm: int = 3, seed: int = 0, har_leverage: bool = False):
         self.n_markov = n_markov
+        self.har_leverage = har_leverage
         self.n_hmm = n_hmm
         self.seed = seed
         self._prev: FittedModels | None = None
@@ -284,7 +285,7 @@ class ModelSuite:
             global_cues.update({"coef": cz, "t": ct, "resid_sd": csd})
             gap.update({"coef": gz, "t": gt, "resid_sd": gsd})
 
-        har = self._fit_har(F, end)
+        har = self._fit_har(F, end, leverage=self.har_leverage)
         vrp = self._vrp(F, end)
         g2 = (F["gap"] ** 2).to_numpy()[max(1, end - 500):end + 1]
         r2 = (F["r"] ** 2).to_numpy()[max(1, end - 500):end + 1]
@@ -297,23 +298,32 @@ class ModelSuite:
         return fm
 
     @staticmethod
-    def _har_design(F: pd.DataFrame, with_iv: bool) -> np.ndarray:
+    def _leverage_terms(r: pd.Series) -> list[pd.Series]:
+        """Negative parts of the daily, weekly and monthly average return (Corsi & Renò 2012): falls raise
+        next-day volatility more than rises of the same size."""
+        return [r.clip(upper=0), r.rolling(5).mean().clip(upper=0), r.rolling(22).mean().clip(upper=0)]
+
+    @classmethod
+    def _har_design(cls, F: pd.DataFrame, with_iv: bool, leverage: bool = False) -> np.ndarray:
         rv = F["rv"].clip(lower=1e-10)
         cols = [np.log(rv), np.log(rv.rolling(5).mean()), np.log(rv.rolling(22).mean())]
         if with_iv:  # implied daily variance from India VIX, known at the close of t
             cols.append(np.log((F["vix"] / 100) ** 2 / TD))
+        if leverage:
+            cols += cls._leverage_terms(F["r"])
         return pd.concat(cols, axis=1).to_numpy()
 
     @classmethod
-    def _fit_har(cls, F: pd.DataFrame, end: int) -> dict:
+    def _fit_har(cls, F: pd.DataFrame, end: int, leverage: bool = False) -> dict:
         """HAR-RV in logs; HAR-RV-IV (adds log implied variance from India VIX) when VIX history exists.
-        Adding implied variance to HAR is the standard extension (Busch, Christensen & Nielsen 2011)."""
+        Adding implied variance to HAR is the standard extension (Busch, Christensen & Nielsen 2011).
+        With `leverage`, LHAR: the negative parts of past returns as extra regressors (Corsi & Renò 2012)."""
         win = slice(max(30, end - 1500), end)
         y = np.roll(np.log(F["rv"].clip(lower=1e-10)).to_numpy(), -1)
         with_iv = bool(F["vix"].iloc[win].notna().sum() >= 500)
-        X = cls._har_design(F, with_iv)
+        X = cls._har_design(F, with_iv, leverage)
         coef, tstat, sd, _ = ridge_ols(X[win], y[win], lam=0.0)
-        return {"coef": coef, "resid_var": sd ** 2, "with_iv": with_iv, "t": tstat}
+        return {"coef": coef, "resid_var": sd ** 2, "with_iv": with_iv, "leverage": leverage, "t": tstat}
 
     @staticmethod
     def _vrp(F: pd.DataFrame, end: int, h: int = 21) -> float:
@@ -405,6 +415,9 @@ class ModelSuite:
             if not np.isfinite(vix) or vix <= 0:
                 return float("nan")          # the blend then falls back to GARCH and VIX
             x.append(np.log((vix / 100) ** 2 / TD))
+        if fm.har.get("leverage"):
+            r = F["r"].to_numpy()
+            x += [min(r[t], 0.0), min(np.mean(r[t - 4:t + 1]), 0.0), min(np.mean(r[t - 21:t + 1]), 0.0)]
         x = np.array(x)
         if not np.all(np.isfinite(x)):
             return float("nan")
