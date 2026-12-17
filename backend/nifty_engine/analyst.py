@@ -42,6 +42,7 @@ from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simula
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
 from .options import strike_ladder
+from .risk_neutral import risk_neutral_view
 from .quant.monte_carlo import path_extremes
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
 from .utils import IST, TradingCalendar, finite, ist_now, safe_float, to_jsonable
@@ -441,6 +442,14 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
     by_name = {s.name: s for s in strategies}
     for pick in rec["recommendations"]:
         pick["payoff"] = payoff_curve(by_name[pick["name"]], spot, T, dt_session, mkt)
+    rn = None
+    if not chain.is_model:
+        try:
+            rn = risk_neutral_view(chain, spot, T, mkt, S_exp)
+            if rn is None:
+                notes.append("Too few out-of-the-money quotes for an SVI fit; the risk-neutral comparison is skipped.")
+        except Exception as e:                                  # diagnostics must never break the desk
+            notes.append(f"SVI fit failed ({type(e).__name__}); the risk-neutral comparison is skipped.")
     if chain.is_model:
         notes.append("No live option chain was supplied, so premiums are Black-Scholes estimates from India VIX "
                      "with a typical put skew. The 'edge' below is only the gap between the engine's forecast "
@@ -463,6 +472,7 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
             "forecast_vol_to_expiry_ann": fc_vol_ann, "vol_ratio": vol_ratio, "spot_vol_beta": beta,
             "expected_move_to_expiry_pts": move_sigma,
             "expiry_distribution": summarize(S_exp, ref=spot),
+            "risk_neutral": rn,
             "strike_ladder": ladder,
             "lot_size": mkt.lot_size, "capital": cfg.risk.capital, "risk_per_trade_pct": cfg.risk.risk_per_trade_pct,
             **rec, "notes": notes + rec.get("notes", []),
@@ -675,6 +685,13 @@ def write_note(d: dict) -> str:
         md.append("")
         md.append("Differences in the wings mostly reflect the engine's volatility forecast against implied "
                   "volatility, not a directional view; market touch odds use the 2× reflection approximation.")
+    rn = opt.get("risk_neutral")
+    if rn:
+        md += ["", "Market (risk-neutral, SVI) vs engine distribution at expiry:", "",
+               "| Quantile | Market | Engine |", "|---:|---:|---:|"]
+        for q in rn["quantiles"]:
+            md.append(f"| {round(100 * q['q'])}% | {_f(q['rn'])} | {_f(q['engine'])} |")
+        md += ["", rn["read"]]
 
     md += ["", "## Technical picture", "",
            f"Composite: **{tech['bias']}** (score {_f(tech['score'], 2, sign=True)}; {tech['buy']} buy / {tech['sell']} sell / "

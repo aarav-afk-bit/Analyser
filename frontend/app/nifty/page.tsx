@@ -17,6 +17,7 @@ import {
   TrackRecord,
   VolDesk,
 } from "./components";
+import { RiskNeutralPanel } from "./RiskNeutral";
 import type { NiftyData, NiftyResponse } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -259,6 +260,7 @@ export default function NiftyPage() {
 
             <OptionsDesk d={d} />
             <StrikeLadder d={d} />
+            <RiskNeutralPanel d={d} />
             <VolDesk d={d} />
             <Regimes d={d} />
 
