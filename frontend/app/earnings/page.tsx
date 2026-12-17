@@ -36,7 +36,18 @@ type Analysis = {
     deflection_rate?: number;
     short_answer_rate?: number;
     answer_hedge_per_1k?: number;
-    most_evasive?: { analyst: string; question: string; answer_excerpt: string; deflection: boolean }[];
+    most_evasive?: {
+      analyst: string;
+      question: string;
+      answer_excerpt: string;
+      deflection: boolean;
+      evasion_score?: number;
+      reasons?: string[];
+    }[];
+    numbers_requested?: number;
+    numbers_withheld_rate?: number | null;
+    off_topic_rate?: number;
+    method?: string;
     note?: string;
   };
   structure: { structured: boolean; qa_found: boolean; management_words: number; speakers: { name: string; role: string; kind: string; words: number; firm?: string | null }[] };
@@ -259,12 +270,30 @@ export default function EarningsPage() {
                     <Stat label="Evasiveness (0–1)" value={fmt(a.qa.evasiveness, 2)} tone={a.qa.evasiveness! > 0.35 ? "bear" : "default"} />
                     <Stat label="Answers with deflection" value={fracPct(a.qa.deflection_rate, 0)} />
                     <Stat label="Very short answers" value={fracPct(a.qa.short_answer_rate, 0)} />
-                    {a.qa.most_evasive?.filter((p) => p.deflection).slice(0, 2).map((p, i) => (
-                      <div key={i} className="text-[11px] text-muted mt-2 border-l-2 border-bear/50 pl-2">
-                        <span className="text-ink">{p.analyst}:</span> {clip(p.question, 160)}
-                        <div className="text-faint mt-0.5">→ {clip(p.answer_excerpt, 220)}</div>
-                      </div>
-                    ))}
+                    {isNum(a.qa.numbers_withheld_rate) && (
+                      <Stat
+                        label={`Number asked for, none given (${a.qa.numbers_requested} asked)`}
+                        value={fracPct(a.qa.numbers_withheld_rate, 0)}
+                        tone={a.qa.numbers_withheld_rate! > 0.5 ? "bear" : "default"}
+                      />
+                    )}
+                    {isNum(a.qa.off_topic_rate) && <Stat label="Answers that skip the question's subject" value={fracPct(a.qa.off_topic_rate, 0)} />}
+                    {a.qa.most_evasive
+                      ?.filter((p) => (p.evasion_score ?? (p.deflection ? 1 : 0)) >= 0.3)
+                      .slice(0, 2)
+                      .map((p, i) => (
+                        <div key={i} className="text-[11px] text-muted mt-2 border-l-2 border-bear/50 pl-2">
+                          <span className="text-ink">{p.analyst}:</span> {clip(p.question, 160)}
+                          <div className="text-faint mt-0.5">→ {clip(p.answer_excerpt, 220)}</div>
+                          {p.reasons && p.reasons.length > 0 && (
+                            <div className="text-bear/80 mt-0.5">
+                              {isNum(p.evasion_score) ? `${fmt(p.evasion_score, 2)} · ` : ""}
+                              {p.reasons.join(" · ")}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    {a.qa.method && <p className="text-[10px] text-faint mt-2">{a.qa.method}</p>}
                   </>
                 ) : (
                   <p className="text-xs text-faint">{a.qa.note}</p>

@@ -11,7 +11,9 @@ file with the exchanges). It does what a sell-side analyst does on a first pass:
 * pulls out forward-looking guidance statements and the numbers attached to them (%, bps, ₹ crore / lakh);
 * extracts KPIs used in Indian disclosures (revenue, EBITDA, PAT, NIM, GNPA/NNPA, CASA, order book …);
 * scores tone by topic (demand, margins, costs, asset quality, capex …), flags red-flag language and
-  measures how evasive answers in the Q&A are;
+  measures how evasive answers in the Q&A are — refusals, deferrals ("we'll get back to you"), vague
+  time-shifting, answers that skip the question's subject, and questions that ask for a number but
+  get none;
 * compares against the previous quarter's call when one is supplied.
 
 Limits, stated plainly: word counting does not understand sarcasm, context or sector nuance; the published
@@ -95,6 +97,96 @@ DEFLECTION = [
     r"(?:prefer|rather) not to",
 ]
 DEFLECTION_RE = re.compile("|".join(DEFLECTION), re.I)
+
+# Non-answers by type. "deflection" (kept for compatibility) is any of them.
+NON_ANSWER = {
+    "refusal": [
+        r"we (?:do not|don't|won't|will not) (?:give|provide|comment|share|disclose|break (?:it|that) (?:up|down))",
+        r"(?:would|will) not (?:like to|be able to|want to) (?:comment|share|disclose|give|speculate|get into)",
+        r"not in a position to", r"can(?:not|'t) (?:comment|give|share|disclose|quantify|get into)",
+        r"would not want to speculate", r"(?:no|not) (?:specific|explicit) guidance", r"let(?:'s| us) not get into",
+        r"not something we (?:track|disclose|share|guide on)", r"I (?:would|will) refrain", r"(?:prefer|rather) not to",
+        r"(?:is|are|it's) (?:sub[- ]?judice|confidential|commercially sensitive)", r"no comments?\b",
+        r"we don't guide", r"not going to (?:comment|guide|share|give)",
+    ],
+    "deferral": [
+        r"(?:get|come) back to you", r"take (?:it|this|that) offline", r"(?:will|shall|can) revert",
+        r"connect (?:with you )?(?:separately|offline|later)", r"(?:in|at) (?:due course|an appropriate time)",
+        r"(?:will|would) (?:share|update|discuss) (?:it |this |that )?(?:later|separately|in the next)",
+        r"(?:investor relations|IR team) (?:will|can) (?:help|share|connect)",
+    ],
+    "vague": [
+        r"(?:difficult|hard|tough) to (?:say|comment|predict|quantify|put a number)",
+        r"too early to (?:say|comment|tell|quantify)", r"we(?:'ll| will) have to wait", r"(?:wait and|let's) see",
+        r"remains to be seen", r"(?:it|things) (?:is|are) (?:still )?(?:evolving|fluid|dynamic)",
+        r"depends on (?:a lot of|many|various) factors",
+    ],
+    "redirect": [r"as I (?:said|mentioned|explained) (?:earlier|before)", r"as (?:mentioned|discussed) in (?:the|my) opening"],
+}
+NON_ANSWER_RE = {k: re.compile("|".join(v), re.I) for k, v in NON_ANSWER.items()}
+
+# a question that asks for a figure
+ASKS_NUMBER_RE = re.compile(
+    r"\b(how much|how many|quantif\w*|what (?:is|was|are|were|would be|will be) the (?:\w+ ){0,3}"
+    r"(?:number|figure|amount|percentage|share|rate|margin|growth|guidance|target|range|run[- ]rate|capex|cost)|"
+    r"any (?:number|figure|ballpark|range)|ballpark|in (?:terms of )?(?:numbers|percentage|bps|basis points)|"
+    r"what kind of (?:growth|margin|number)|give (?:us )?(?:a|some) (?:sense|number|range))\b", re.I)
+
+STOPWORDS = set("""a about above after again all also am an and any are as at be because been before being below
+between both but by can could did do does doing down during each few for from further had has have having he her
+here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other
+our ours out over own same she should so some such than that the their theirs them then there these they this those
+through to too under until up very was we were what when where which while who whom why will with would you your
+yours sir madam thanks thank question questions regarding related could please like know want just
+firstly secondly also basically actually sure okay yes yeah one two second first last quarter year""".split())
+
+
+def _key_terms(text: str) -> set[str]:
+    """Content words of a question or answer, crudely stemmed to their first five letters."""
+    return {w[:5] for w in _tokens(text) if len(w) > 2 and w not in STOPWORDS and not w.isdigit()}
+
+
+def answer_evasion(question: str, answer: str) -> dict:
+    """Per-answer evasion signals and a 0–1 score. Weights are judgement-based and shown with each answer."""
+    types = [k for k, rx in NON_ANSWER_RE.items() if rx.search(answer)]
+    qk, ak = _key_terms(question), _key_terms(answer)
+    coverage = len(qk & ak) / len(qk) if qk else 1.0
+    asks_num = bool(ASKS_NUMBER_RE.search(question))
+    gave_num = bool(_numbers(answer))
+    words = len(_tokens(answer))
+    ca = tone_counts(answer)
+    hedge = 1000 * (ca["hedging"] + ca["uncertainty"]) / max(ca["words"], 1)
+    reasons = []
+    score = 0.0
+    if "refusal" in types:
+        score += 0.45
+        reasons.append("declines to answer")
+    if "deferral" in types:
+        score += 0.30
+        reasons.append("defers the answer to later / offline")
+    if "vague" in types:
+        score += 0.20
+        reasons.append("vague or 'too early to say'")
+    if "redirect" in types:
+        score += 0.10
+        reasons.append("points back to earlier remarks")
+    off_topic = len(qk) >= 4 and coverage < 0.2
+    if off_topic:
+        score += 0.20
+        reasons.append(f"addresses few of the question's terms ({coverage:.0%})")
+    no_number = asks_num and not gave_num
+    if no_number:
+        score += 0.25
+        reasons.append("a number was asked for; none was given")
+    if words < 40:
+        score += 0.10
+        reasons.append("very short answer")
+    if hedge > 40:
+        score += 0.10
+        reasons.append("heavily hedged")
+    return {"non_answer_types": types, "term_coverage": coverage, "asks_number": asks_num, "gave_number": gave_num,
+            "off_topic": off_topic, "number_withheld": no_number, "answer_words": words, "hedge_rate": hedge,
+            "evasion_score": min(1.0, score), "reasons": reasons}
 
 RED_FLAGS = {
     "One-offs / exceptional items": r"\b(one[- ]?(?:time|off)|exceptional item|extraordinary item|non[- ]recurring)\b",
@@ -503,7 +595,7 @@ def red_flags(text: str) -> list[dict]:
 
 
 def qa_dynamics(parsed: dict) -> dict:
-    """Pair analyst questions with the management answers that follow; measure deflection and hedging."""
+    """Pair analyst questions with the management answers that follow; score how evasive each answer is."""
     turns = [t for t in parsed["turns"] if t.get("section") == "qa"]
     pairs, i = [], 0
     while i < len(turns):
@@ -517,25 +609,34 @@ def qa_dynamics(parsed: dict) -> dict:
                 j += 1
             if ans:
                 a = " ".join(ans)
-                ca = tone_counts(a)
-                pairs.append({"analyst": t["speaker"], "question": _clip(q, 300), "answer_words": ca["words"],
-                              "question_words": len(_tokens(q)), "deflection": bool(DEFLECTION_RE.search(a)),
-                              "hedge_rate": 1000 * (ca["hedging"] + ca["uncertainty"]) / max(ca["words"], 1),
-                              "net_tone": _rates(ca)["net_tone"], "answer_excerpt": _clip(a, 300)})
+                ev = answer_evasion(q, a)
+                pairs.append({"analyst": t["speaker"], "question": _clip(q, 300),
+                              "question_words": len(_tokens(q)),
+                              "deflection": bool(ev["non_answer_types"]) or bool(DEFLECTION_RE.search(a)),
+                              "net_tone": _rates(tone_counts(a))["net_tone"], "answer_excerpt": _clip(a, 300),
+                              **ev})
             i = j
         else:
             i += 1
     if not pairs:
         return {"pairs": [], "n_questions": 0, "evasiveness": None, "note": "No analyst/management Q&A turns found."}
-    defl = sum(p["deflection"] for p in pairs) / len(pairs)
-    short = sum(p["answer_words"] < 40 for p in pairs) / len(pairs)
-    hedge = sum(p["hedge_rate"] for p in pairs) / len(pairs)
-    evas = min(1.0, 0.6 * defl + 0.2 * short + 0.2 * min(hedge / 40, 1))
-    worst = sorted(pairs, key=lambda p: (-p["deflection"], -p["hedge_rate"]))[:3]
+    n = len(pairs)
+    defl = sum(p["deflection"] for p in pairs) / n
+    short = sum(p["answer_words"] < 40 for p in pairs) / n
+    hedge = sum(p["hedge_rate"] for p in pairs) / n
+    asked = [p for p in pairs if p["asks_number"]]
+    evas = sum(p["evasion_score"] for p in pairs) / n
+    worst = sorted(pairs, key=lambda p: -p["evasion_score"])[:3]
     firms = Counter(p["analyst"] for p in pairs)
-    return {"pairs": pairs, "n_questions": len(pairs), "deflection_rate": defl, "short_answer_rate": short,
-            "answer_hedge_per_1k": hedge, "evasiveness": evas, "most_evasive": worst,
-            "analysts": len(firms)}
+    by_type = Counter(t for p in pairs for t in p["non_answer_types"])
+    return {"pairs": pairs, "n_questions": n, "deflection_rate": defl, "short_answer_rate": short,
+            "answer_hedge_per_1k": hedge, "evasiveness": evas, "most_evasive": worst, "analysts": len(firms),
+            "non_answer_counts": dict(by_type), "off_topic_rate": sum(p["off_topic"] for p in pairs) / n,
+            "numbers_requested": len(asked),
+            "numbers_withheld_rate": (sum(p["number_withheld"] for p in asked) / len(asked)) if asked else None,
+            "method": "Each answer scores 0–1: declines +0.45, defers +0.30, vague +0.20, points back +0.10, "
+                      "addresses <20% of the question's key terms +0.20, a number asked for but not given +0.25, "
+                      "under 40 words +0.10, heavy hedging +0.10 (capped at 1). Evasiveness is the average."}
 
 
 # ── Scoring ─────────────────────────────────────────────────────────────────
@@ -672,8 +773,12 @@ def _summary_lines(a: dict) -> list[str]:
         lines.append("Guidance language: " + ", ".join(f"{k} ×{v}" for k, v in gs.items()) + ".")
     qa = a["qa"]
     if qa.get("evasiveness") is not None:
-        lines.append(f"Q&A: {qa['n_questions']} questions; {100 * qa['deflection_rate']:.0f}% of answers used "
-                     f"deflecting language (evasiveness {qa['evasiveness']:.2f} on a 0–1 scale).")
+        extra = ""
+        if qa.get("numbers_requested"):
+            extra = (f"; analysts asked for a number {qa['numbers_requested']} time(s) and management gave none in "
+                     f"{100 * qa['numbers_withheld_rate']:.0f}% of those")
+        lines.append(f"Q&A: {qa['n_questions']} questions; {100 * qa['deflection_rate']:.0f}% of answers declined, "
+                     f"deferred or stayed vague{extra} (evasiveness {qa['evasiveness']:.2f} on a 0–1 scale).")
     if a["red_flags"]:
         lines.append("Red-flag language: " + ", ".join(f"{f['flag']} ({f['mentions']})" for f in a["red_flags"][:4]) + ".")
     pos = [x["topic"] for x in a["topics"] if x["read"] == "positive"][:3]
@@ -708,5 +813,13 @@ def to_markdown(a: dict) -> str:
         md += ["### Topic tone", "", "| Topic | Mentions | Net tone | Read |", "|---|---|---|---|"]
         md += [f"| {t['topic']} | {t['mentions']} | {t['net_tone']:+.2f} | {t['read']} |" for t in a["topics"]]
         md.append("")
+    qa = a.get("qa") or {}
+    worst = [x for x in qa.get("most_evasive", []) if x.get("evasion_score", 0) >= 0.3]
+    if worst:
+        md += ["### Most evasive answers", ""]
+        for x in worst:
+            md += [f"- **{x['analyst']}** asked: {x['question']}",
+                   f"  - Answer ({x['evasion_score']:.2f}; {', '.join(x['reasons'])}): {x['answer_excerpt']}"]
+        md += ["", f"_{qa.get('method', '')}_", ""]
     md += ["", f"_{a['method_note']}_"]
     return "\n".join(md)
