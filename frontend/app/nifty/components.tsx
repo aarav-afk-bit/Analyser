@@ -16,7 +16,7 @@ import {
 import { Panel, Stat } from "../components/Panel";
 import { RangeGauge } from "../components/Gauge";
 import { fmt, isNum, prob, pts, rupees } from "../format";
-import type { NiftyData, Recommendation, SessionForecast, StrategyRow, TouchRow } from "./types";
+import type { LadderRow, NiftyData, Recommendation, SessionForecast, StrategyRow, TouchRow } from "./types";
 
 const AXIS = { fontSize: 10, fill: "#7C8798", fontFamily: "var(--font-mono)" };
 const GRID = "#1F2733";
@@ -589,5 +589,49 @@ export function NiftyChart({ data }: { data: Record<string, any>[] }) {
         </ResponsiveContainer>
       </div>
     </div>
+  );
+}
+
+export function StrikeLadder({ d }: { d: NiftyData }) {
+  const rows: LadderRow[] = d.options.strike_ladder ?? [];
+  if (!rows.length) return null;
+  return (
+    <Panel title="Strike ladder to expiry" eyebrow={`Engine vs market · expiry ${d.options.expiry}`}>
+      <div className="overflow-x-auto scrollbar-thin">
+        <table className="w-full text-xs font-mono">
+          <thead>
+            <tr className="text-faint text-left border-b border-line">
+              <th className="py-1.5 pr-3 font-normal text-right">Strike</th>
+              <th className="py-1.5 pr-3 font-normal text-right">P(above) engine</th>
+              <th className="py-1.5 pr-3 font-normal text-right">P(above) market</th>
+              <th className="py-1.5 pr-3 font-normal text-right">Engine − market</th>
+              <th className="py-1.5 pr-3 font-normal text-right">P(touch) engine</th>
+              <th className="py-1.5 font-normal text-right">P(touch) market ≈</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows].reverse().map((r) => (
+              <tr key={r.strike} className="border-b border-line/60">
+                <td className={`py-1.5 pr-3 text-right ${r.side === "above" ? "text-bear/90" : "text-bull/90"}`}>{pts(r.strike)}</td>
+                <td className="py-1.5 pr-3 text-right text-ink">{prob(r.p_above_engine)}</td>
+                <td className="py-1.5 pr-3 text-right text-muted">{prob(r.p_above_market)}</td>
+                <td className={`py-1.5 pr-3 text-right ${Math.abs(r.edge_pp) < 3 ? "text-faint" : r.edge_pp > 0 ? "text-bull" : "text-bear"}`}>
+                  {r.edge_pp > 0 ? "+" : ""}
+                  {fmt(r.edge_pp, 1)}pp
+                </td>
+                <td className="py-1.5 pr-3 text-right text-ink">{prob(r.p_touch_engine)}</td>
+                <td className="py-1.5 text-right text-muted">{prob(r.p_touch_market_approx)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted mt-2">
+        Market probabilities are risk-neutral, read from the chain&apos;s prices (−∂C/∂K, skew included)
+        {d.options.chain_is_model ? " — here from MODEL prices, not live quotes" : ""}. Engine probabilities come from its
+        own simulated paths. Gaps in the wings mostly reflect forecast volatility vs implied volatility, not direction.
+        Market touch odds use the 2× reflection approximation.
+      </p>
+    </Panel>
   );
 }

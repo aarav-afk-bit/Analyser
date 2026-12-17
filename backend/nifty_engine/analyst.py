@@ -41,6 +41,8 @@ from .options import (build_candidates, chain_analytics, evaluate_strategy, fill
 from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simulate_daily_to_horizon,
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
+from .options import strike_ladder
+from .quant.monte_carlo import path_extremes
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
 from .utils import IST, TradingCalendar, finite, ist_now, safe_float, to_jsonable
 
@@ -413,6 +415,7 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
     sig = np.array([term[min(i, len(term) - 1)] for i in range(max(n_days, 2))])
     mus = np.zeros(max(n_days, 2))
     closes = np.column_stack([sims[0]["close"], sims[1]["close"]])
+    paths = None
     if n_days <= 1:
         S_exp = sims[0]["close"]
     elif n_days == 2:
@@ -421,11 +424,13 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
         paths = simulate_daily_to_horizon(ctx["prev_close"], mus[:n_days], sig[:n_days], pool=fc["pool"],
                                           n_paths=len(sims[0]["close"]), seed=seed + 1, first_closes=closes)
         S_exp = paths[:, -1]
+    path_high, path_low = path_extremes(sims, paths, sig, n_days, seed=seed + 2)
     S_sess = sims[0]["close"]
     move_sigma = float(spot * np.std(np.log(S_exp / spot)))
     fc_vol_ann = float(np.std(np.log(S_exp / spot)) / math.sqrt(T))
     vol_ratio = fc_vol_ann / atm_iv if atm_iv > 0 else 1.0
 
+    ladder = strike_ladder(chain, spot, T, mkt, atm_iv, S_exp, path_high, path_low, move_sigma)
     strategies = build_candidates(chain, spot, T, atm_iv, mkt, move_sigma)
     beta = _iv_beta(wf.frame)
     for st in strategies:
@@ -458,6 +463,7 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
             "forecast_vol_to_expiry_ann": fc_vol_ann, "vol_ratio": vol_ratio, "spot_vol_beta": beta,
             "expected_move_to_expiry_pts": move_sigma,
             "expiry_distribution": summarize(S_exp, ref=spot),
+            "strike_ladder": ladder,
             "lot_size": mkt.lot_size, "capital": cfg.risk.capital, "risk_per_trade_pct": cfg.risk.risk_per_trade_pct,
             **rec, "notes": notes + rec.get("notes", []),
             "chain_preview": chain.table[(chain.table["strike"] - spot).abs() <= 12 * mkt.strike_step]
@@ -657,6 +663,18 @@ def write_note(d: dict) -> str:
     else:
         md += ["", "**No trade.** " + " ".join(opt["notes"][:2])]
     md += [""] + [f"> {n}" for n in opt["notes"] if n not in opt["notes"][:2] or opt["recommendations"]]
+    lad = opt.get("strike_ladder") or []
+    if lad:
+        md += ["", "Strike ladder to expiry — engine vs market-implied probabilities"
+               + (" (market side from MODEL prices, not quotes)" if opt["chain_is_model"] else "") + ":", "",
+               "| Strike | P(above) engine | P(above) market | Engine − market | P(touch) engine | P(touch) market ≈ |",
+               "|---:|---:|---:|---:|---:|---:|"]
+        for r in lad:
+            md.append(f"| {_f(r['strike'])} | {_p(r['p_above_engine'])} | {_p(r['p_above_market'])} | "
+                      f"{r['edge_pp']:+.1f}pp | {_p(r['p_touch_engine'])} | {_p(r['p_touch_market_approx'])} |")
+        md.append("")
+        md.append("Differences in the wings mostly reflect the engine's volatility forecast against implied "
+                  "volatility, not a directional view; market touch odds use the 2× reflection approximation.")
 
     md += ["", "## Technical picture", "",
            f"Composite: **{tech['bias']}** (score {_f(tech['score'], 2, sign=True)}; {tech['buy']} buy / {tech['sell']} sell / "
