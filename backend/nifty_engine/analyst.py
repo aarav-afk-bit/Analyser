@@ -341,6 +341,7 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
         "blend_weights": {"garch": safe_float(L.get("w_garch")), "har": safe_float(L.get("w_har")),
                           "vix": safe_float(L.get("w_vix"))},
         "calibration_kappa": kappa,
+        "break_multiplier": safe_float(L.get("kappa_break")),
         "components_ann_pct": {"GJR-GARCH-t": 100 * safe_float(L.get("sig_garch")) * math.sqrt(TD),
                                "HAR-RV-IV": 100 * safe_float(L.get("sig_har")) * math.sqrt(TD),
                                "India VIX × VRP": 100 * safe_float(L.get("sig_vix")) * math.sqrt(TD),
@@ -587,8 +588,9 @@ def write_note(d: dict) -> str:
                    f"80% range {_f(gap['open_range_80'][0])} – {_f(gap['open_range_80'][1])}, P(gap up) {_p(gap['p_gap_up'])}."]
         cues = gap.get("cues") or {}
         if cues:
-            names = {"g_sp": "S&P 500", "g_nq": "Nasdaq", "g_fx": "USD/INR", "g_oil": "Brent"}
-            md.append("Overnight cues: " + ", ".join(f"{names[k]} {100 * v:+.2f}%" for k, v in cues.items()
+            names = {"g_sp": "S&P 500", "g_nq": "Nasdaq", "g_fx": "USD/INR", "g_oil": "Brent",
+                     "a_nk": "Nikkei open", "a_hs": "Hang Seng open"}
+            md.append("Overnight cues: " + ", ".join(f"{names.get(k, k)} {100 * v:+.2f}%" for k, v in cues.items()
                                                        if v is not None and finite(v)) + ".")
     elif gap and gap.get("actual_gap_pct") is not None:
         md += ["", f"**Today's open:** {_f(gap['open'])} ({_f(gap['actual_gap_pct'], 2, True, True)} gap)."]
@@ -618,7 +620,10 @@ def write_note(d: dict) -> str:
            f"- GJR-GARCH: persistence {_f(vol['garch']['persistence'], 3)}, half-life {_f(vol['garch']['half_life_days'], 1)} "
            f"sessions, leverage effect γ = {_f(vol['garch'].get('gamma'), 3)}, long-run vol {_f(vol['garch']['long_run_vol_ann_pct'], 1)}%.",
            f"- Blend weights: GARCH {_p(vol['blend_weights']['garch'])}, HAR {_p(vol['blend_weights']['har'])}, "
-           f"VIX {_p(vol['blend_weights']['vix'])}; calibration factor κ = {_f(vol['calibration_kappa'], 2)}.",
+           f"VIX {_p(vol['blend_weights']['vix'])}; calibration factor κ = {_f(vol['calibration_kappa'], 2)}"
+           + (f"; × {_f(vol['break_multiplier'], 2)} for the break before the next session (weekends and "
+              "holidays let news pile up, so those sessions move more)" if finite(vol.get("break_multiplier"))
+              and abs(vol["break_multiplier"] - 1) >= 0.03 else "") + ".",
            f"- Jumps (|move| > 3 robust σ): {_f(vol['jumps']['jumps_per_year'], 1)} per year, average {_f(100 * vol['jumps']['jump_mean'], 2, True, True)}."]
 
     md += ["", "## Options desk", "",
