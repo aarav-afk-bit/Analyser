@@ -164,6 +164,11 @@ export interface NiftyData {
     forecast_vs_vix?: number;
     read?: string;
     rough?: { H: number; H_naive: number; nu: number; in_blend: boolean; forecast_ann_pct: number; read: string };
+    realized_garch?: {
+      beta: number; gamma: number; phi: number; tau1: number; tau2: number; sigma_u: number;
+      persistence: number; half_life_days: number; in_blend: boolean; forecast_ann_pct: number;
+      term_structure_ann_pct: number[]; read: string;
+    };
   };
   options: {
     expiry: string;

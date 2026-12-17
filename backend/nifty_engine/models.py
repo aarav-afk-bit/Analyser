@@ -35,6 +35,7 @@ from scipy.stats import norm
 from .data import ASIA_OPEN_CUES, MarketData, asia_open_gap
 from .quant.markov import GaussianHMM, ReturnMarkovChain
 from .quant import rough_vol
+from .quant.realized_garch import RealizedGarch, filter_log_h, fit_realized_garch
 from .quant.volatility import (GarchResult, daily_variance_proxy, fit_gjr_garch,
                                garch_conditional_vol)
 from .technical import compute_indicators, composite_series
@@ -205,6 +206,7 @@ class FittedModels:
     vrp: float
     gap_share: float
     rough: dict | None = None
+    rgarch: RealizedGarch | None = None
 
 
 class ModelSuite:
@@ -289,6 +291,7 @@ class ModelSuite:
         har = self._fit_har(F, end)
         vrp = self._vrp(F, end)
         rough = self._fit_rough(F, end)
+        rgarch = self._fit_rgarch(F, end, prev.rgarch if prev else None)
         g2 = (F["gap"] ** 2).to_numpy()[max(1, end - 500):end + 1]
         r2 = (F["r"] ** 2).to_numpy()[max(1, end - 500):end + 1]
         gap_share = float(np.clip(np.nansum(g2) / max(np.nansum(r2), 1e-12), 0.05, 0.8))
@@ -296,7 +299,7 @@ class ModelSuite:
         fm = FittedModels(end=end, garch=garch, markov=mk, hmm=hmm, kalman_params=kal, ar=ar,
                           logistic=logistic, technical=technical, mean_rev=mean_rev,
                           global_cues=global_cues, gap=gap, har=har, vrp=vrp, gap_share=gap_share,
-                          rough=rough)
+                          rough=rough, rgarch=rgarch)
         self._prev = fm
         return fm
 
@@ -353,6 +356,29 @@ class ModelSuite:
         coef, tstat, sd, _ = ridge_ols(X, y, lam=0.0)
         return {**est, "coef": coef, "t": tstat, "resid_var": sd ** 2, "with_iv": with_iv, "memory": memory,
                 "weights": rough_vol.rfsv_weights(est["H"], memory)}
+
+    @staticmethod
+    def _fit_rgarch(F: pd.DataFrame, end: int, start: RealizedGarch | None = None) -> RealizedGarch | None:
+        """Realized GARCH (log-linear) on the last ~10 years of returns and the daily range-plus-gap
+        realised variance. Warm-started from the previous fit."""
+        lo = max(1, end - 2500)
+        r = F["r"].to_numpy()[lo:end + 1]
+        x = F["rv"].ffill().to_numpy()[lo:end + 1]
+        try:
+            return fit_realized_garch(r, x, start=start)
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+            return None
+
+    @staticmethod
+    def rgarch_next(F: pd.DataFrame, t: int, fm: FittedModels) -> float:
+        m = fm.rgarch
+        if m is None or t < fm.end:
+            return float("nan")
+        x = F["rv"].ffill().to_numpy()
+        lh = m.last_log_h if t == fm.end else float(filter_log_h(m, x[fm.end:t], m.last_log_h)[-1])
+        if not np.isfinite(x[t]) or x[t] <= 0:
+            return float("nan")
+        return float(np.sqrt(np.exp(m.omega + m.beta * lh + m.gamma * np.log(x[t]))))
 
     @staticmethod
     def rough_next(F: pd.DataFrame, t: int, fm: FittedModels) -> float:
@@ -434,6 +460,7 @@ class ModelSuite:
         out["sig_vix"] = (vix / 100 / np.sqrt(TD) * fm.vrp) if np.isfinite(vix) and np.isfinite(fm.vrp) else np.nan
         out["sig_vix_raw"] = vix / 100 / np.sqrt(TD) if np.isfinite(vix) else np.nan
         out["sig_rough"] = self.rough_next(F, t, fm)
+        out["sig_rgarch"] = self.rgarch_next(F, t, fm)
         return out
 
     @staticmethod

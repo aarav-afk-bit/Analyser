@@ -349,8 +349,15 @@ export function VolDesk({ d }: { d: NiftyData }) {
           <Stat label="Leverage effect γ" value={fmt(v.garch.gamma, 3)} />
           <Stat label="Jumps per year (Merton)" value={fmt(v.jumps.jumps_per_year, 1)} />
           {v.rough && <Stat label="Roughness: Hurst H / vol-of-vol ν" value={`${fmt(v.rough.H, 2)} / ${fmt(v.rough.nu, 2)}`} />}
+          {v.realized_garch && (
+            <Stat
+              label="Realized GARCH: persistence / leverage τ₁"
+              value={`${fmt(v.realized_garch.persistence, 3)} / ${fmt(v.realized_garch.tau1, 3)}`}
+            />
+          )}
           {v.read && <p className="text-[11px] text-muted mt-2">{v.read}.</p>}
           {v.rough && <p className="text-[11px] text-faint mt-1">{v.rough.read}</p>}
+          {v.realized_garch && <p className="text-[11px] text-faint mt-1">{v.realized_garch.read}</p>}
         </div>
         <div>
           <div className="text-[10px] font-mono text-faint uppercase tracking-widest mb-2">Volatility cone (realised, annualised)</div>
