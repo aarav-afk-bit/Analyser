@@ -40,9 +40,9 @@ def _env_holidays() -> tuple[str, ...]:
     return tuple(d.strip() for d in raw.split(",") if d.strip())
 
 
-# NSE holidays that fall on the same calendar date every year. Festival holidays
-# (Holi, Diwali, Eid …) move every year — add them through NIFTY_HOLIDAYS or the
-# `extra_holidays` field after checking NSE's published holiday list.
+# NSE holidays that fall on the same calendar date every year. Festival holidays (Holi, Diwali, Eid …)
+# come from NSE's published lists via the `holidays` package (see utils.TradingCalendar); add any that are
+# missing for a not-yet-published year through NIFTY_HOLIDAYS or the `extra_holidays` field.
 FIXED_DATE_HOLIDAYS = ("01-26", "05-01", "08-15", "10-02", "12-25")
 
 

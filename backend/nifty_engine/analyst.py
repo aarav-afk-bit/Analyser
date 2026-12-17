@@ -120,6 +120,18 @@ def session_context(md: MarketData, now: dt.datetime, cal: TradingCalendar, spot
                             f"(an exchange holiday the engine's calendar does not know, or a provider gap). The "
                             f"move across that gap is counted as one session, which overstates that day's move "
                             f"in the Markov state and the technical indicators.")
+    s2 = cal.next_trading_day(s1)
+    # exchange holidays between the last bar and the sessions being forecast (shown in the note)
+    skipped = []
+    d = fit_last + dt.timedelta(days=1)
+    while d < s2 and len(skipped) < 10:
+        if d.weekday() < 5 and cal.is_holiday(d):
+            skipped.append({"date": d.isoformat(), "name": cal.holiday_name(d)})
+        d += dt.timedelta(days=1)
+    if not md.is_synthetic:
+        cw = cal.coverage_warning(s2)
+        if cw:
+            warnings.append(cw)
     prev_close = float(md_fit.nifty["Close"].iloc[-1])
     frac = cal.fraction_remaining(now) if use_mode == "live" else 1.0
     if use_mode == "live":
@@ -127,7 +139,7 @@ def session_context(md: MarketData, now: dt.datetime, cal: TradingCalendar, spot
     else:
         cur = float(spot) if spot else prev_close
     return {"mode": use_mode, "auto_mode": auto, "phase": phase, "now": now, "today": today,
-            "last_bar": last, "origin_date": fit_last, "session1": s1, "session2": cal.next_trading_day(s1),
+            "last_bar": last, "origin_date": fit_last, "session1": s1, "session2": s2, "holidays_skipped": skipped,
             "partial": partial, "md_fit": md_fit, "prev_close": prev_close, "spot": cur,
             "frac_remaining": frac, "warnings": warnings}
 
@@ -572,6 +584,9 @@ def write_note(d: dict) -> str:
     md = [f"# NIFTY 50 — analyst note for {ctx['session1']}", ""]
     md.append(f"**Mode:** {mode_txt} · **Data to:** {ctx['origin_date']} close {_f(ctx['prev_close'], 2)}"
               f" · **Spot used:** {_f(ctx['spot'], 2)} · **Generated:** {ctx['generated_at'][:16].replace('T', ' ')} IST")
+    if ctx.get("holidays_skipped"):
+        md.append("**Exchange holidays before the forecast sessions:** "
+                  + ", ".join(f"{h['date']} ({h['name']})" for h in ctx["holidays_skipped"]))
     if d["data"]["is_synthetic"]:
         md += ["", "> **SYNTHETIC DEMO DATA** — these are simulated prices, not the real NIFTY 50."]
     for w in ctx["warnings"]:

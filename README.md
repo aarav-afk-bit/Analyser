@@ -141,9 +141,11 @@ the CSV from NSE's option-chain page is the reliable route.
 | `NIFTY_DIV_YIELD` | index dividend yield, decimal | 0.012 |
 | `NIFTY_HOLIDAYS` | extra NSE holidays, `YYYY-MM-DD,…` | none |
 
-NSE changes lot sizes and expiry days from time to time, so check these against NSE circulars. The calendar
-knows only the fixed-date holidays (26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec). Add the moving festival holidays
-through `NIFTY_HOLIDAYS`, otherwise expiry dates and session counts can be off by a day around them.
+NSE changes lot sizes and expiry days from time to time, so check these against NSE circulars.
+The trading calendar uses NSE's published holiday lists (festival holidays included) through the `holidays`
+package's XNSE calendar, plus the fixed-date holidays and anything in `NIFTY_HOLIDAYS`. For a year NSE has not
+yet published in that package (currently anything after 2026), the analysis warns that festival dates may be
+missing or estimated: add them through `NIFTY_HOLIDAYS`, or upgrade `holidays`, once NSE's circular is out.
 
 **Position sizing is deliberately strict.** With the defaults (₹5 lakh capital, 1% risk per trade), one lot of
 most spreads risks more than the ₹5,000 budget, so the desk recommends **0 lots**. It also tells you the
