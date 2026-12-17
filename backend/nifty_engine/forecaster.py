@@ -13,7 +13,9 @@ Walk-forward forecaster and meta-layer.
        it has actually been able to predict, capped at ±0.35σ.
      • volatility: GARCH, HAR and VIX-implied forecasts are blended by inverse
        trailing QLIKE loss, then rescaled so trailing standardised errors have
-       unit variance.
+       unit variance — separately for sessions that follow a normal overnight,
+       a weekend / one-day holiday, or a longer break (more news piles up over
+       a long break, so the next session moves more than daily models expect).
      • distribution: quantiles come from the empirical distribution of
        trailing out-of-sample standardised errors (conformal-style), which
        keeps fat tails and skew and calibrates interval coverage.
@@ -54,6 +56,15 @@ class MetaConfig:
     min_history: int = 120
     max_abs_z: float = 0.35
     vol_window: int = 250
+    break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
+    break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
+
+
+def break_bucket(cal_days) -> np.ndarray:
+    """0 = next session follows a normal overnight (≤1 calendar day), 1 = a weekend or one-day
+    holiday (2–3 days), 2 = a longer break (≥4 days). Unknown gaps count as normal."""
+    d = np.asarray(cal_days, dtype=float)
+    return np.where(d >= 4, 2, np.where(d >= 2, 1, 0))
 
 
 @dataclass
@@ -133,6 +144,9 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     sh = R["sig_har"].to_numpy(dtype=float)
     sv = R["sig_vix"].to_numpy(dtype=float)
     gpred = R["global_cues"].to_numpy(dtype=float)
+    cal_days = ((pd.to_datetime(R["date1"]) - pd.to_datetime(R["date"])).dt.days.to_numpy(dtype=float)
+                if "date1" in R else np.full(n, np.nan))
+    bkt = break_bucket(cal_days)
     y1 = r1 / sg                                   # realised standardised next-session return
     y2 = r2 / sg2
 
@@ -141,8 +155,9 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     comb = np.zeros(n)
     out = {k: np.full(n, np.nan) for k in ("z1", "z2", "zpre", "sigma1", "sigma2", "sigma_pre", "mu1", "mu2",
                                          "mu_pre", "p_up1", "p_up2", "p_up_pre", "p_up_cum2", "b1", "a1",
-                                         "kappa1", "w_garch", "w_har", "w_vix", "sigma_raw")}
+                                         "kappa1", "kappa_break", "w_garch", "w_har", "w_vix", "sigma_raw")}
     e1_hist = np.full(n, np.nan)
+    eraw2 = np.full(n, np.nan)          # squared raw standardised errors, for the break multipliers
     e2_hist = np.full(n, np.nan)
     ec_hist = np.full(n, np.nan)
     ep_hist = np.full(n, np.nan)
@@ -228,9 +243,23 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
         e_raw = e_raw[np.isfinite(e_raw)]
         kappa = float(np.sqrt(np.mean(e_raw ** 2))) if len(e_raw) >= cfg.min_history else 1.0
         kappa = float(np.clip(kappa, 0.7, 1.4))
-        s1 = kappa * sb
+        # break-length multiplier: mean squared raw error for this kind of break relative to all sessions,
+        # shrunk toward 1 when that kind of break is rare in the trailing window (QLIKE-optimal scaling)
+        lo_b = max(0, i - cfg.break_window)
+        eb = eraw2[lo_b:i]
+        okb = np.isfinite(eb)
+        kb = 1.0
+        if okb.sum() >= cfg.min_history:
+            v_all = float(np.mean(eb[okb]))
+            sel = okb & (bkt[lo_b:i] == bkt[i])
+            nb = int(sel.sum())
+            v_b = float(np.mean(eb[sel])) if nb else v_all
+            if v_all > 0:
+                kb = float(np.sqrt(np.clip((nb * v_b + cfg.break_shrink * v_all) / (nb + cfg.break_shrink) / v_all,
+                                           0.5, 3.0)))
+        s1 = kappa * kb * sb
         s2 = kappa * np.sqrt(var_b2)
-        out["kappa1"][i], out["sigma1"][i], out["sigma2"][i] = kappa, s1, s2
+        out["kappa1"][i], out["kappa_break"][i], out["sigma1"][i], out["sigma2"][i] = kappa, kb, s1, s2
         out["mu1"][i] = z1 * s1
         out["mu2"][i] = z2 * s2
 
@@ -276,6 +305,7 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
         # record this row's standardised errors (used only by later rows)
         if np.isfinite(r1[i]):
             e1_hist[i] = (r1[i] - out["mu1"][i]) / s1
+            eraw2[i] = ((r1[i] - out["mu1"][i]) / sb) ** 2
             if np.isfinite(out["mu_pre"][i]):
                 ep_hist[i] = (r1[i] - out["mu_pre"][i]) / s1
         if np.isfinite(r2[i]) and np.isfinite(r1[i]):
@@ -350,6 +380,8 @@ def live_forecast(md, history: int = 600, refit_every: int = 40, seed: int = 0, 
                     "gap": float(fm.gap["coef"][0] + fm.gap["coef"][1:] @ x), "cues": cues}
 
     R, fm = run_walk_forward(F, start, T, suite, refit_every=refit_every, progress=progress, extra_last=extra)
+    if next_date is not None:           # the forecast row's target session is known from the calendar
+        R.loc[R.index[-1], "date1"] = pd.Timestamp(next_date)
     R, state = meta_combine(R, meta_cfg)
     state["cues"] = next_session_cues(md, F.index[T], pd.Timestamp(next_date)) if (use_cues and next_date is not None) else None
     return WalkForwardResult(records=R, fitted=fm, frame=F, indicators=ind, meta_state=state)
