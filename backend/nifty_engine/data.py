@@ -378,6 +378,7 @@ class OptionChain:
     is_model: bool = False               # True when premiums are model estimates, not quotes
     notes: list[str] = field(default_factory=list)
     smile: dict | None = None            # fitted smile (options.fit_smile) for strikes without quotes
+    forward: float | None = None         # put-call-parity forward for this expiry (options.parity_forward)
 
     @property
     def has_oi(self) -> bool:

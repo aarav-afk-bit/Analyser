@@ -59,7 +59,7 @@ def fit_smile(chain: OptionChain, spot: float, T: float, market: MarketConventio
     if chain.is_model:
         return None
     t = chain.table
-    F = spot * math.exp((market.risk_free_rate - market.dividend_yield) * T)
+    F, _ = carry(chain, spot, T, market)
     K, iv = [], []
     for _, row in t.iterrows():
         k = float(row["strike"])
@@ -125,21 +125,148 @@ def model_chain(spot: float, atm_iv: float, T: float, market: MarketConventions,
 
 
 def _mid(row: pd.Series, side: str) -> float:
+    if bool(row.get(f"{side}_bad", False)):
+        return float("nan")
     bid, ask, ltp = row.get(f"{side}_bid"), row.get(f"{side}_ask"), row.get(f"{side}_ltp")
     if pd.notna(bid) and pd.notna(ask) and bid > 0 and ask > 0 and ask >= bid:
         return float((bid + ask) / 2)
     return float(ltp) if pd.notna(ltp) and ltp > 0 else float("nan")
 
 
-def fill_chain_iv(chain: OptionChain, spot: float, T: float, market: MarketConventions) -> None:
-    """Compute missing IVs from premiums (percent units, like NSE)."""
+def _two_sided(row: pd.Series, side: str) -> bool:
+    bid, ask = row.get(f"{side}_bid"), row.get(f"{side}_ask")
+    return bool(pd.notna(bid) and pd.notna(ask) and bid > 0 and ask >= bid)
+
+
+def carry(chain: OptionChain | None, spot: float, T: float, market: MarketConventions) -> tuple[float, float]:
+    """(forward, effective dividend yield) for pricing: the chain's parity forward when it has one,
+    else spot carried at the configured rate and dividend yield."""
+    r = market.risk_free_rate
+    if chain is not None and chain.forward and T > 0:
+        return float(chain.forward), float(r - math.log(chain.forward / spot) / T)
+    return spot * math.exp((r - market.dividend_yield) * T), market.dividend_yield
+
+
+def parity_forward(chain: OptionChain, spot: float, T: float, market: MarketConventions,
+                   n_strikes: int = 5, max_basis: float = 0.05) -> dict | None:
+    """Forward implied by put-call parity, C − P = e^{−rT}(F − K), on the strikes nearest spot.
+
+    Uses two-sided quotes when there are at least two such strikes (last prices are not synchronous across
+    strikes), else last prices. The median across strikes resists one bad quote. None when no strike has
+    both a call and a put price, or the result is more than `max_basis` from spot (a broken chain)."""
+    if chain.is_model or T <= 0:
+        return None
+    t = chain.table.copy()
+    t = t.iloc[(t["strike"] - spot).abs().argsort()]
+    est = {"two-sided quotes": [], "last prices": []}
+    for _, row in t.iterrows():
+        c, p = _mid(row, "ce"), _mid(row, "pe")
+        if not (np.isfinite(c) and np.isfinite(p)):
+            continue
+        key = "two-sided quotes" if _two_sided(row, "ce") and _two_sided(row, "pe") else "last prices"
+        est[key].append(float(row["strike"]) + (c - p) * math.exp(market.risk_free_rate * T))
+    src = "two-sided quotes" if len(est["two-sided quotes"]) >= 2 else "last prices"
+    vals = est[src][:n_strikes] if src == "two-sided quotes" else (est["two-sided quotes"] + est["last prices"])[:n_strikes]
+    if not vals:
+        return None
+    F = float(np.median(vals))
+    if abs(F / spot - 1) > max_basis:
+        return None
+    return {"forward": F, "basis_pts": F - spot, "n_strikes": len(vals), "from": src,
+            "spread_pts": float(np.max(vals) - np.min(vals)),
+            "implied_carry": float(math.log(F / spot) / T)}
+
+
+def arbitrage_filter(chain: OptionChain, spot: float, T: float, market: MarketConventions,
+                     max_rel_spread: float = 0.6, tol: float = 0.5) -> dict:
+    """Mark quotes that cannot be right (or cannot be used) so no IV, smile point or price comes from them.
+
+    Flags per side: below intrinsic value or above the no-arbitrage ceiling on the chain's forward; a bid/ask
+    spread wider than `max_rel_spread` of the mid and more than 2 points; and, for neighbouring strikes,
+    a call (put) that is cheaper (dearer) than the next strike up by more than `tol`, or a vertical spread
+    worth more than the strike gap; the less liquid quote of the pair is the one dropped. `tol` is in index
+    points (tick size and rounding). Adds boolean `ce_bad` / `pe_bad` columns; returns counts by reason."""
     t = chain.table
+    t["ce_bad"], t["pe_bad"] = False, False
+    if chain.is_model:
+        return {}
+    F, _ = carry(chain, spot, T, market)
+    df = math.exp(-market.risk_free_rate * T)
+    reasons: dict[str, int] = {}
+
+    def flag(i, side, why):
+        if not t.at[i, f"{side}_bad"]:
+            t.at[i, f"{side}_bad"] = True
+            reasons[why] = reasons.get(why, 0) + 1
+
+    for i, row in t.iterrows():
+        K = float(row["strike"])
+        for side in ("ce", "pe"):
+            m = _mid(row, side)
+            if not np.isfinite(m):
+                continue
+            intrinsic = df * max(F - K, 0.0) if side == "ce" else df * max(K - F, 0.0)
+            ceiling = df * F if side == "ce" else df * K
+            if m < intrinsic - tol or m > ceiling:
+                flag(i, side, "outside no-arbitrage bounds")
+            elif _two_sided(row, side) and (row[f"{side}_ask"] - row[f"{side}_bid"]) > max(max_rel_spread * m, 2.0):
+                flag(i, side, "bid/ask spread too wide")
+
+    def liquidity(i, side):
+        return float(np.nansum([t.at[i, f"{side}_oi"], t.at[i, f"{side}_volume"]]))
+
+    order = t.sort_values("strike").index.to_list()
+    for side, sign in (("ce", 1), ("pe", -1)):
+        for _ in range(3):                    # a dropped quote can expose the next violation
+            live = [i for i in order if not t.at[i, f"{side}_bad"] and np.isfinite(_mid(t.loc[i], side))]
+            bad_pair = False
+            for a, b in zip(live, live[1:]):
+                gap = float(t.at[b, "strike"] - t.at[a, "strike"])
+                d = sign * (_mid(t.loc[a], side) - _mid(t.loc[b], side))    # must lie in [0, e^{-rT}·gap]
+                if d < -tol or d > df * gap + tol:
+                    worse = a if liquidity(a, side) < liquidity(b, side) else b
+                    flag(worse, side, "out of line with the neighbouring strike")
+                    bad_pair = True
+            if not bad_pair:
+                break
+    return reasons
+
+
+def fill_chain_iv(chain: OptionChain, spot: float, T: float, market: MarketConventions) -> None:
+    """Find the parity forward, drop quotes that cannot be right, and compute IVs (percent units, like NSE).
+
+    With a parity forward, every IV with a usable premium is recomputed on that forward, so calls and puts
+    at the same strike agree and the futures basis (dividends, funding) is not mistaken for skew. The
+    exchange's own figures are kept as `ce_iv_src` / `pe_iv_src`. Flagged quotes get no IV."""
+    t = chain.table
+    pf = parity_forward(chain, spot, T, market) if not chain.is_model else None
+    chain.forward = pf["forward"] if pf else None
+    filt = arbitrage_filter(chain, spot, T, market)
+    _, q_eff = carry(chain, spot, T, market)
     for side, kind in (("ce", "call"), ("pe", "put")):
-        need = t[f"{side}_iv"].isna() | (t[f"{side}_iv"] <= 0)
-        for i in t.index[need]:
+        t[f"{side}_iv_src"] = t[f"{side}_iv"]
+        for i in t.index:
+            if t.at[i, f"{side}_bad"]:
+                t.at[i, f"{side}_iv"] = np.nan
+                continue
+            have = pd.notna(t.at[i, f"{side}_iv"]) and t.at[i, f"{side}_iv"] > 0
+            if have and pf is None:
+                continue
             p = _mid(t.loc[i], side)
-            iv = implied_vol(p, spot, float(t.at[i, "strike"]), T, market.risk_free_rate, market.dividend_yield, kind)
-            t.at[i, f"{side}_iv"] = iv * 100 if np.isfinite(iv) else np.nan
+            iv = implied_vol(p, spot, float(t.at[i, "strike"]), T, market.risk_free_rate, q_eff, kind)
+            if np.isfinite(iv):
+                t.at[i, f"{side}_iv"] = iv * 100
+            elif not have:
+                t.at[i, f"{side}_iv"] = np.nan
+    if pf:
+        chain.notes.append(f"Forward from put-call parity on {pf['n_strikes']} strikes near spot ({pf['from']}): "
+                           f"{pf['forward']:,.1f}, {pf['basis_pts']:+.1f} points from spot. IVs are computed on this "
+                           f"forward, so dividends and funding are not mistaken for skew.")
+    n_bad = sum(filt.values())
+    if n_bad:
+        chain.notes.append(f"Ignored {n_bad} quote(s) that cannot be right or are too wide to use ("
+                           + "; ".join(f"{v} {k}" for k, v in filt.items()) + "): no IV, smile point or "
+                           "strategy price comes from them.")
 
 
 def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketConventions) -> dict:
@@ -186,6 +313,9 @@ def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketCon
                            "Neutral PCR")
     else:
         out["oi_note"] = "No open-interest data (model chain or OI not supplied): PCR, max pain and OI walls unavailable."
+    if chain.forward:
+        out["forward"] = float(chain.forward)
+        out["forward_basis_pts"] = float(chain.forward - spot)
     if chain.smile:
         sm = chain.smile
         out["smile"] = sm
@@ -214,8 +344,8 @@ def market_prob_above(chain: OptionChain, K: np.ndarray, spot: float, T: float, 
                       atm_iv: float) -> np.ndarray:
     """Risk-neutral P(S_T > K) = −e^{rT}·∂C/∂K, from call prices on the chain's own IV curve
     (interpolated across strikes, flat beyond the quoted range), so the skew is included."""
-    r, q = market.risk_free_rate, market.dividend_yield
-    F = spot * math.exp((r - q) * T)
+    r = market.risk_free_rate
+    F, q = carry(chain, spot, T, market)
     ks, ivs = _otm_iv_curve(chain, F)
     K = np.asarray(K, dtype=float)
     h = market.strike_step / 2
@@ -315,13 +445,13 @@ def _price(chain: OptionChain, K: float, kind: str, spot: float, T: float, marke
         iv = row.iloc[0][f"{side}_iv"]
         if np.isfinite(p) and p > 0:
             ivd = iv / 100 if pd.notna(iv) and iv > 0 else implied_vol(p, spot, K, T, market.risk_free_rate,
-                                                                          market.dividend_yield, kind)
+                                                                          carry(chain, spot, T, market)[1], kind)
             if not np.isfinite(ivd):
                 ivd = atm_iv
             return float(p), float(ivd)
-    F = spot * math.exp((market.risk_free_rate - market.dividend_yield) * T)
+    F, q = carry(chain, spot, T, market)
     iv = float(smile_iv(chain, K, F, atm_iv, T))
-    return float(bs_price(spot, K, T, market.risk_free_rate, iv, market.dividend_yield, kind)), iv
+    return float(bs_price(spot, K, T, market.risk_free_rate, iv, q, kind)), iv
 
 
 def build_candidates(chain: OptionChain, spot: float, T: float, atm_iv: float, market: MarketConventions,
