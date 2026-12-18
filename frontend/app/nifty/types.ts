@@ -165,6 +165,7 @@ export interface NiftyData {
     jumps: { jumps_per_year: number; jump_mean: number; jump_sd: number; diffusion_sigma: number };
     forecast_vs_vix?: number;
     read?: string;
+    rough?: { H: number; H_naive: number; nu: number; in_blend: boolean; forecast_ann_pct: number; read: string };
   };
   options: {
     expiry: string;

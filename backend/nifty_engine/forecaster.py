@@ -43,7 +43,7 @@ from .data import ASIA_OPEN_CUES, asia_open_gap
 from .models import DIRECTION_MODELS, FittedModels, ModelSuite, _align_before, build_frame
 
 PRED_KEYS = DIRECTION_MODELS + ["global_cues", "gap", "sig_garch", "sig_garch2", "sig_har", "sig_vix",
-                                "sig_vix_raw", "markov_2", "hmm_2", "kalman_t"]
+                                "sig_vix_raw", "markov_2", "hmm_2", "kalman_t", "sig_rough"]
 QS = np.array([0.05, 0.10, 0.16, 0.25, 0.50, 0.75, 0.84, 0.90, 0.95])
 QNAMES = ["q05", "q10", "q16", "q25", "q50", "q75", "q84", "q90", "q95"]
 
@@ -56,6 +56,10 @@ class MetaConfig:
     min_history: int = 120
     max_abs_z: float = 0.35
     vol_window: int = 250
+    # volatility forecasts blended by inverse trailing QLIKE; each name reads column sig_<name>.
+    # "rough" (RFSV, quant/rough_vol.py) is recorded but left out by default: see
+    # backtest/experiments/rough-vol.md for the dev/holdout test.
+    vol_candidates: tuple = ("garch", "har", "vix")
     break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
     break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
     # experimental options, off by default (scripts/meta_experiments.py; both were tested and not adopted)
@@ -147,6 +151,11 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     sg2 = R["sig_garch2"].to_numpy(dtype=float)
     sh = R["sig_har"].to_numpy(dtype=float)
     sv = R["sig_vix"].to_numpy(dtype=float)
+    vol_cols = {"garch": sg, "har": sh, "vix": sv}
+    for k in cfg.vol_candidates:
+        if k not in vol_cols:
+            vol_cols[k] = (R[f"sig_{k}"].to_numpy(dtype=float) if f"sig_{k}" in R
+                           else np.full(n, np.nan))
     gpred = R["global_cues"].to_numpy(dtype=float)
     cal_days = ((pd.to_datetime(R["date1"]) - pd.to_datetime(R["date"])).dt.days.to_numpy(dtype=float)
                 if "date1" in R else np.full(n, np.nan))
@@ -160,6 +169,8 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     out = {k: np.full(n, np.nan) for k in ("z1", "z2", "zpre", "sigma1", "sigma2", "sigma_pre", "mu1", "mu2",
                                          "mu_pre", "p_up1", "p_up2", "p_up_pre", "p_up_cum2", "b1", "a1",
                                          "kappa1", "kappa_break", "w_garch", "w_har", "w_vix", "sigma_raw")}
+    for k in cfg.vol_candidates:
+        out.setdefault(f"w_{k}", np.full(n, np.nan))
     e1_hist = np.full(n, np.nan)
     eraw2 = np.full(n, np.nan)          # squared raw standardised errors, for the break multipliers
     e2_hist = np.full(n, np.nan)
@@ -234,7 +245,7 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
 
         # ── volatility blend (inverse trailing QLIKE) & calibration ──
         lo_v = max(0, i - cfg.vol_window)
-        cands = {"garch": sg, "har": sh, "vix": sv}
+        cands = {k: vol_cols[k] for k in cfg.vol_candidates}
         ws = {}
         for name, arr in cands.items():
             if not np.isfinite(arr[i]):
@@ -243,9 +254,10 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
             ws[name] = 1.0 / ql if np.isfinite(ql) and ql > 0 else 1.0
         tot = sum(ws.values())
         var_b = sum(ws[k] * cands[k][i] ** 2 for k in ws) / tot if tot > 0 else sg[i] ** 2
-        var_b2_parts = {"garch": sg2[i], "har": sh[i], "vix": sv[i]}
-        var_b2 = sum(ws[k] * var_b2_parts[k] ** 2 for k in ws) / tot if tot > 0 else sg2[i] ** 2
-        for k in ("garch", "har", "vix"):
+        # two sessions ahead: GARCH has its own 2-step forecast, the others carry their 1-step one
+        var_b2 = sum(ws[k] * (sg2[i] if k == "garch" else cands[k][i]) ** 2 for k in ws) / tot if tot > 0 \
+            else sg2[i] ** 2
+        for k in vol_cols:
             out[f"w_{k}"][i] = ws.get(k, 0.0) / tot if tot > 0 else np.nan
         sb = np.sqrt(var_b)
         out["sigma_raw"][i] = sb
