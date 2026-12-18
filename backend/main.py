@@ -224,7 +224,16 @@ def nifty_overfitting():
     except (OSError, ValueError):
         raise HTTPException(status_code=404, detail="No overfitting audit found. Run: python -m scripts.overfit_check")
     report = (d / "OVERFITTING_REPORT.md").read_text() if (d / "OVERFITTING_REPORT.md").exists() else ""
-    return {"summary": summary, "report_markdown": report}
+    out = {"summary": summary, "report_markdown": report, "new_engines": None, "new_engines_markdown": ""}
+    try:                                    # scripts/overfit_new_engines.py: KOSPI placebo, EVT grid, smile CV
+        ne = json.loads((d / "new_engines_summary.json").read_text())
+        if isinstance(ne.get("smile"), dict):
+            ne["smile"].pop("rows", None)   # per-chain detail: not needed by the page
+        out["new_engines"] = ne
+        out["new_engines_markdown"] = (d / "NEW_ENGINES_AUDIT.md").read_text() if (d / "NEW_ENGINES_AUDIT.md").exists() else ""
+    except (OSError, ValueError):
+        pass
+    return out
 
 
 @app.get("/api/nifty/constituents")
