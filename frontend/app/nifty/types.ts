@@ -154,6 +154,22 @@ export interface NiftyData {
   volatility: {
     forecast_next_session_ann_pct: number;
     expected_daily_move_pts: number;
+    tail_risk?: {
+      n_residuals: number;
+      window: number;
+      reference_close: number;
+      xi_down: number;
+      xi_down_se: number;
+      xi_up: number;
+      xi_up_se: number;
+      levels: {
+        prob: number; var_down_pts: number; es_down_pts: number; var_up_pts: number; es_up_pts: number;
+        gauss_var_down_pts: number; gauss_var_up_pts: number;
+      }[];
+      es_down_rupees_per_futures_lot: number;
+      es_up_rupees_per_futures_lot: number;
+      read: string;
+    } | null;
     blend_weights: Record<string, number | null>;
     calibration_kappa: number;
     break_multiplier?: number | null;

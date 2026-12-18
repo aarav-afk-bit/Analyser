@@ -19,6 +19,7 @@ import {
 } from "./components";
 import { RiskNeutralPanel } from "./RiskNeutral";
 import type { NiftyData, NiftyResponse } from "./types";
+import { TailRiskPanel } from "./TailRisk";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -262,6 +263,7 @@ export default function NiftyPage() {
             <StrikeLadder d={d} />
             <RiskNeutralPanel d={d} />
             <VolDesk d={d} />
+            <TailRiskPanel d={d} />
             <Regimes d={d} />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
