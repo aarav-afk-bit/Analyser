@@ -44,7 +44,9 @@ that shows how well all of this has actually worked.
 
 Every number below comes from a strictly out-of-sample walk-forward test on real NIFTY data, covering
 2,466 sessions from 2016-12-14 to 2026-12-14. Nothing was tuned on these results. The full report, including
-every disclosed change, is in [`backtest/BACKTEST_REPORT.md`](backtest/BACKTEST_REPORT.md).
+every disclosed change, is in [`backtest/BACKTEST_REPORT.md`](backtest/BACKTEST_REPORT.md). A separate
+overfitting and leakage audit (lookahead test, placebo markets, sensitivity grid, PBO, deflated Sharpe) is in
+[`backtest/overfitting/OVERFITTING_REPORT.md`](backtest/overfitting/OVERFITTING_REPORT.md).
 
 | What | Result | Baseline | Verdict |
 |---|---|---|---|
@@ -119,6 +121,11 @@ Use it to choose strikes, widths and position size. Do not use it to bet on dire
 - **Re-run the backtest** (about a minute; writes `backtest/`):
   ```bash
   cd backend && python -m scripts.run_backtest
+  ```
+- **Re-run the overfitting audit** (about 15 minutes on 4 cores; writes `backtest/overfitting/`). It needs
+  the history as CSVs in the same layout `run_backtest --csv-dir` reads, because each worker reloads it:
+  ```bash
+  cd backend && python -m scripts.overfit_check --csv-dir ./mydata --jobs 4
   ```
 - **Tests:**
   ```bash
