@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Panel, Stat } from "../components/Panel";
 import { Markdown } from "../components/Markdown";
 import { fmt, prob } from "../format";
+import { OverfittingAudit } from "./OverfittingAudit";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -30,8 +31,8 @@ export default function BacktestPage() {
         <div>
           <h1 className="font-mono text-sm tracking-widest text-ink uppercase">NIFTY 50 engine — 10-year walk-forward backtest</h1>
           <p className="text-xs text-muted mt-1">
-            Every forecast below was made using only data available at the time: models were refitted on a rolling basis and scored on the following sessions. Nothing was tuned on the
-            test period.
+            Every forecast below was made using only data available at the time: models were refitted on a rolling basis and scored on the following sessions. No setting was tuned on
+            the test period, but the model design was chosen by people who knew how markets behaved over it; the audit below checks how much that matters.
           </p>
         </div>
         {err && <div className="bg-bear/10 border border-bear/30 rounded-lg px-4 py-3 text-sm text-bear font-mono">⚠ {err}</div>}
@@ -56,6 +57,7 @@ export default function BacktestPage() {
             </Panel>
           </div>
         )}
+        <OverfittingAudit />
         {data?.report_markdown && (
           <Panel title="Full report" eyebrow="BACKTEST_REPORT.md">
             <Markdown text={data.report_markdown} />
