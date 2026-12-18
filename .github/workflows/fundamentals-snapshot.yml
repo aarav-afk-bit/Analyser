@@ -1,0 +1,54 @@
+name: Fundamentals snapshot
+
+# Weekly snapshot of NIFTY 50 company fundamentals, pushed to the `fundamentals-snapshot` branch. The API
+# server reads it when Yahoo rate-limits the server's own requests (backend/fundamentals_store.py).
+
+on:
+  schedule:
+    - cron: "23 2 * * 6"         # Saturday 07:53 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fundamentals-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Check out the snapshot branch (created on first run)
+        run: |
+          if git fetch --depth=1 origin fundamentals-snapshot; then
+            git worktree add ../snap FETCH_HEAD
+            git -C ../snap checkout -B fundamentals-snapshot
+          else
+            git worktree add --detach ../snap
+            git -C ../snap checkout --orphan fundamentals-snapshot
+            git -C ../snap rm -rfq .
+            cp backend/data/fundamentals_snapshot.json ../snap/
+          fi
+      - name: Fetch fundamentals
+        working-directory: backend
+        run: python -m scripts.fundamentals_snapshot --out ../../snap/fundamentals_snapshot.json
+      - name: Commit and push
+        working-directory: ../snap
+        run: |
+          git add fundamentals_snapshot.json
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Fundamentals snapshot $(date -u +%Y-%m-%d)"
+          git push origin fundamentals-snapshot

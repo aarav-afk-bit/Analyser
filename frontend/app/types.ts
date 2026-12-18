@@ -220,6 +220,7 @@ export interface AnalysisData {
   ticker: string;
   company: CompanyInfo;
   fundamentals: Fundamentals;
+  fundamentals_source?: { source: string; as_of: string | null; error: string | null; note: string | null };
   price_summary: PriceSummary;
   signals_structured: SignalRow[];
   ensemble_models_table: EnsembleModelRow[];

@@ -428,15 +428,15 @@ def run_analysis(ticker_input, news_api_key=None, backtest_days=None):
             # STEP 7: FETCH FUNDAMENTALS + MACRO DATA
             # =========================
             stock = yf.Ticker(ticker, session=_YF_SESSION)
-            try:
-                info = _yf_call_with_retry(lambda: stock.info, attempts=3, base_delay=4)
-            except Exception as _info_err:
-                print(f"⚠️  Could not fetch company info/fundamentals after retries: {_info_err}")
-                info = {}  # fundamentals section will just show N/A instead of crashing the whole report
-
-            if info is None or not isinstance(info, dict):
-                print("⚠️  stock.info returned no usable data (likely rate-limited) — using empty fundamentals")
-                info = {}
+            # Yahoo rate-limits `info` from cloud IPs; fall back to cached / snapshot fundamentals and
+            # recompute the price-dependent figures from the history we already have (fundamentals_store.py).
+            from fundamentals_store import describe as _fund_describe, get_info as _get_info, \
+                refresh_price_fields as _refresh_price_fields
+            info, info_meta = _get_info(ticker, lambda: _yf_call_with_retry(lambda: stock.info, attempts=2, base_delay=3))
+            info = _refresh_price_fields(info, df, info_meta, shares_fn=lambda: stock.fast_info.shares)
+            _fund_note = _fund_describe(info_meta)
+            if _fund_note:
+                print(f"⚠️  {_fund_note}")
 
             # ── Implied Volatility ───────────────────────────────────────
             iv_call = iv_put = iv_avg = np.nan
@@ -2710,6 +2710,7 @@ def run_analysis(ticker_input, news_api_key=None, backtest_days=None):
                 "exchange": info.get("exchange", "N/A"),
                 "website": info.get("website", "N/A"),
             }
+            data["fundamentals_source"] = {**info_meta, "note": _fund_note}
             data["fundamentals"] = {
                 "market_cap": info.get("marketCap"),
                 "market_cap_fmt": fmt_large(info.get("marketCap", 0)),
