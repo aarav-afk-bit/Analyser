@@ -58,6 +58,10 @@ class MetaConfig:
     vol_window: int = 250
     break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
     break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
+    # experimental options, off by default (scripts/meta_experiments.py; both were tested and not adopted)
+    aci_gamma: float = 0.0        # adaptive conformal step (Gibbs & Candès 2021); 0 = plain residual-pool quantiles
+    weight_shrink: float = 0.0    # 0 = trailing-IC weights, 1 = equal weights across the combined models
+    exclude_models: tuple = ()    # direction models left out of the combination (still reported)
 
 
 def break_bucket(cal_days) -> np.ndarray:
@@ -162,7 +166,11 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     ec_hist = np.full(n, np.nan)
     ep_hist = np.full(n, np.nan)
     qcols = {f"{m}_{q}": np.full(n, np.nan) for m in ("c1", "c2", "pre") for q in QNAMES}
+    # adaptive conformal inference: each quantile's level is nudged after every realised session so that the
+    # running share of outcomes below it tracks its nominal level (levels used by row i depend on rows < i only)
+    lvl1, lvlp = QS.astype(float).copy(), QS.astype(float).copy()
 
+    use_model = np.array([0.0 if m in cfg.exclude_models else 1.0 for m in DIRECTION_MODELS])
     for i in range(n):
         lo = max(0, i - cfg.ic_window)
         known1 = slice(lo, i)               # rows j ≤ i-1 have realised r1
@@ -177,6 +185,10 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
             w = np.where(np.isfinite(IC[i]), np.maximum(IC[i], 0.0), 0.0)
         else:
             w = np.ones(P.shape[1])
+        if cfg.weight_shrink > 0:
+            wn = w / w.sum() if w.sum() > 0 else np.full(len(w), 1.0 / len(w))
+            w = cfg.weight_shrink / len(w) + (1 - cfg.weight_shrink) * wn
+        w = w * use_model
         W[i] = w
         comb[i] = (w @ P[i]) / w.sum() if w.sum() > 0 else 0.0
 
@@ -271,7 +283,7 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
         if pool1 is not None:
             pool1 = pool1 - pool1.mean()
             pool1 = pool1 / pool1.std()
-        q1 = np.quantile(pool1, QS) if pool1 is not None else _tq(QS)
+        q1 = np.quantile(pool1, _aci_levels(lvl1)) if pool1 is not None else _tq(QS)
         for q, v in zip(QNAMES, q1):
             qcols[f"c1_{q}"][i] = out["mu1"][i] + s1 * v
         out["p_up1"][i] = float((pool1 > -z1).mean()) if pool1 is not None else float(_tcdf(z1))
@@ -297,12 +309,19 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
             mp = out["zpre"][i] * s1
             out["sigma_pre"][i], out["mu_pre"][i] = sp, mp
             poolp = (ep - ep.mean()) / ep.std() if len(ep) >= cfg.min_history else None
-            qp = np.quantile(poolp, QS) if poolp is not None else _tq(QS)
+            qp = np.quantile(poolp, _aci_levels(lvlp)) if poolp is not None else _tq(QS)
             for q, v in zip(QNAMES, qp):
                 qcols[f"pre_{q}"][i] = mp + sp * v
             out["p_up_pre"][i] = float((poolp > -mp / sp).mean()) if poolp is not None else float(_tcdf(mp / sp))
 
         # record this row's standardised errors (used only by later rows)
+        if np.isfinite(r1[i]) and cfg.aci_gamma > 0:
+            if pool1 is not None:
+                below = np.array([r1[i] < qcols[f"c1_{q}"][i] for q in QNAMES], dtype=float)
+                lvl1 = lvl1 + cfg.aci_gamma * (QS - below)
+            if np.isfinite(out["mu_pre"][i]) and np.isfinite(qcols["pre_q50"][i]):
+                below = np.array([r1[i] < qcols[f"pre_{q}"][i] for q in QNAMES], dtype=float)
+                lvlp = lvlp + cfg.aci_gamma * (QS - below)
         if np.isfinite(r1[i]):
             e1_hist[i] = (r1[i] - out["mu1"][i]) / s1
             eraw2[i] = ((r1[i] - out["mu1"][i]) / sb) ** 2
@@ -324,6 +343,11 @@ def meta_combine(R: pd.DataFrame, cfg: MetaConfig | None = None) -> tuple[pd.Dat
     state = {"pool1": last_pool[np.isfinite(last_pool)],
              "pool_pre": ep_hist[np.isfinite(ep_hist)][-cfg.pool_window:]}
     return R, state
+
+
+def _aci_levels(lvl: np.ndarray) -> np.ndarray:
+    """Adaptive levels clipped inside (0, 1) and kept in order, so the quantiles never cross."""
+    return np.maximum.accumulate(np.clip(lvl, 0.002, 0.998))
 
 
 def _tq(qs, nu: float = 5.0):
