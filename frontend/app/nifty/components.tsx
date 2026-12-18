@@ -93,6 +93,12 @@ export function ForecastCard({ s, d, title, lo, hi }: { s: SessionForecast; d: N
           </div>
         </div>
       </div>
+      {!isS2 && s.conviction && (
+        <p className={`text-xs mt-2 leading-snug ${s.conviction.high ? "text-amber" : "text-faint"}`}>
+          {s.conviction.high && <span className="font-mono uppercase tracking-wider mr-1">High conviction ·</span>}
+          {s.conviction.read}
+        </p>
+      )}
       <FanBar s={s} refClose={ctx.prev_close} spot={ctx.spot} lo={lo} hi={hi} />
       <div className="mt-3">
         <Stat label="50% range" value={`${pts(s.range_50[0])} – ${pts(s.range_50[1])}`} />
