@@ -187,6 +187,7 @@ export interface NiftyData {
     notes: string[];
     chain_preview: Record<string, number | null>[];
     strike_ladder?: LadderRow[];
+    risk_neutral?: RiskNeutral | null;
   };
   technical: {
     signals: { indicator: string; category: string; signal: "buy" | "sell" | "neutral"; detail: string }[];
@@ -239,4 +240,29 @@ export interface NiftyResponse {
   data: NiftyData | null;
   error: string | null;
   cached: boolean;
+}
+
+export interface RiskNeutral {
+  forward: number;
+  params: { a: number; b: number; rho: number; m: number; s: number };
+  rmse_vol_pts: number;
+  max_err_vol_pts: number;
+  n_quotes: number;
+  k_range: number[];
+  butterfly: { arbitrage_free: boolean; min_g: number; k_at_min_g: number; min_total_variance: number };
+  repaired: boolean;
+  density_mass: number;
+  mean_over_forward: number;
+  quantiles: { q: number; rn: number; engine: number }[];
+  sd_log_rn: number;
+  sd_log_engine: number;
+  vol_ann_rn: number;
+  vol_ann_engine: number;
+  skew_rn: number;
+  skew_engine: number;
+  excess_kurt_rn: number;
+  excess_kurt_engine: number;
+  tails: { move_sd: number; below: number; above: number; p_below_rn: number; p_below_engine: number; p_above_rn: number; p_above_engine: number }[];
+  curve: { x: number; rn: number; engine: number }[];
+  read: string;
 }
