@@ -83,7 +83,9 @@ def client():
 
 
 def test_health(client):
-    assert client.get("/api/health").json()["status"] == "healthy"
+    h = client.get("/api/health").json()
+    assert h["status"] == "healthy" and h["uptime_seconds"] >= 0
+    assert set(h["caches"]) == {"analyze", "nifty"} and h["caches"]["nifty"]["max_entries"] > 0
 
 
 def test_nifty_endpoint_validates_input(client):
@@ -96,6 +98,10 @@ def test_nifty_endpoint_synthetic(client):
     assert r.status_code == 200
     body = r.json()
     assert body["error"] is None and body["data"]["forecast"]["session1"]["median"] > 0
+    again = client.post("/api/nifty", json={"source": "synthetic"}).json()
+    assert again["cached"] is True
+    h = client.get("/api/health").json()
+    assert h["nifty_last_run"]["ok"] is True and h["caches"]["nifty"]["hits"] >= 1
 
 
 def test_earnings_endpoint(client):
