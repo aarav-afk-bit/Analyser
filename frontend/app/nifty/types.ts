@@ -32,6 +32,7 @@ export interface LadderRow {
   side: "above" | "below";
   p_above_engine: number;
   p_above_market: number;
+  p_above_heston?: number;
   edge_pp: number;
   p_touch_engine: number;
   p_touch_market_approx: number;
