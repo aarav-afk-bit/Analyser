@@ -40,7 +40,7 @@ import numpy as np
 import pandas as pd
 
 from .data import ASIA_OPEN_CUES, asia_open_gap
-from .models import DIRECTION_MODELS, FittedModels, ModelSuite, _align_before, build_frame
+from .models import DIRECTION_MODELS, FittedModels, ModelSuite, _align_before, build_frame, clip_cues
 
 PRED_KEYS = DIRECTION_MODELS + ["global_cues", "gap", "sig_garch", "sig_garch2", "sig_har", "sig_vix",
                                 "sig_vix_raw", "markov_2", "hmm_2", "kalman_t", "sig_rough", "sig_rgarch"]
@@ -417,7 +417,7 @@ def live_forecast(md, history: int = LIVE_HISTORY, refit_every: int = 40, seed: 
             x = np.array([cues.get(c, np.nan) for c in cols])
             if not np.any(np.isfinite(x)):
                 return {}
-            x = np.where(np.isfinite(x), x, 0.0) / 0.01
+            x = clip_cues(fm.global_cues, x) / 0.01
             return {"global_cues": float(fm.global_cues["coef"][0] + fm.global_cues["coef"][1:] @ x),
                     "gap": float(fm.gap["coef"][0] + fm.gap["coef"][1:] @ x), "cues": cues}
 
