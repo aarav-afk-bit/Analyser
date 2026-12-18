@@ -61,6 +61,13 @@ export function LiveLedger() {
               {s.scored} scored sessions: too few to tell skill from luck (about 250 are needed before a hit rate's ±6pp interval means much).
             </p>
           )}
+          {s.vs_backtest &&
+            Object.entries(s.vs_backtest as Record<string, any>).map(([mode, r]) => (
+              <p key={mode} className={`text-sm mt-2 ${r.departs_on?.length ? "text-amber" : "text-muted"}`}>
+                <span className="font-mono">Against the backtest ({mode}, {r.n} scored):</span> {r.verdict}.
+                {r.sigma_ratio && <> Forecast errors are {r.sigma_ratio.live.toFixed(2)}× the backtest's.</>}
+              </p>
+            ))}
           {data?.stale && <p className="text-xs text-amber mt-2">Showing the last copy fetched; the ledger could not be reached just now.</p>}
           {data?.report_markdown && (
             <div className="mt-3">

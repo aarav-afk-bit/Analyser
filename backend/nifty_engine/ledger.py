@@ -15,8 +15,19 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest, chi2
 
 QKEYS = ("p05", "p16", "p50", "p84", "p95")
+
+# What the 10-year walk-forward (2016-12 → 2026-12, 2,465 sessions) says the live record should look like,
+# per forecast mode. From backtest/overfitting/overfitting_summary.json ("default_metrics"); rms_z is the
+# root-mean-square of (actual log return − forecast median) / forecast σ over the same sessions.
+BACKTEST_REFERENCE = {
+    "eod": {"hit": 0.536, "cov90": 0.897, "cov68": 0.669, "rms_z": 1.014},
+    "pre_open": {"hit": 0.624, "cov90": 0.897, "cov68": 0.669, "rms_z": 1.014},
+}
+MIN_SESSIONS = 20          # below this, say nothing
+ALPHA = 0.05 / 4           # four tests per mode, Bonferroni
 
 
 def record_entry(data: dict, recorded_at: str, engine_commit: str | None = None) -> dict:
@@ -122,6 +133,54 @@ def summarise(scored: list[dict]) -> dict:
     return out
 
 
+def _binom(k: int, n: int, p0: float) -> dict:
+    lo, hi = _wilson(k, n)
+    band = 1.96 * math.sqrt(p0 * (1 - p0) / n)
+    return {"live": k / n, "backtest": p0, "n": n, "ci95": (lo, hi), "expected_range": (p0 - band, p0 + band),
+            "p_value": float(binomtest(k, n, p0).pvalue)}
+
+
+def vs_backtest(scored: list[dict], reference: dict | None = None) -> dict:
+    """Is the live record consistent with what the backtest promised? Per forecast mode: the direction hit
+    rate, 90% and 68% band coverage (exact binomial tests) and the scale of forecast errors (σ ratio, χ² test),
+    each against the backtest's own figure. A live record that departs from the backtest is the clearest
+    sign that the backtest was overfitted, or that the market changed."""
+    ref = reference or BACKTEST_REFERENCE
+    out = {}
+    for mode in sorted({e.get("mode") for e in scored if e.get("status") == "scored"}):
+        R = ref.get(mode)
+        done = [e for e in scored if e.get("status") == "scored" and e.get("mode") == mode]
+        n = len(done)
+        if R is None:
+            continue
+        res: dict = {"n": n, "alpha": ALPHA}
+        if n < MIN_SESSIONS:
+            res["verdict"] = f"too few scored sessions ({n} of the {MIN_SESSIONS} needed) to compare"
+            out[mode] = res
+            continue
+        calls = [e for e in done if e.get("hit") is not None]
+        if calls:
+            res["hit"] = _binom(sum(e["hit"] for e in calls), len(calls), R["hit"])
+        for key in ("cov90", "cov68"):
+            xs = [e[f"in_{key[3:]}"] for e in done if e.get(f"in_{key[3:]}") is not None]
+            if xs:
+                res[key] = _binom(sum(xs), len(xs), R[key])
+        z = np.array([e["z"] for e in done if e.get("z") is not None and math.isfinite(e["z"])])
+        if len(z):
+            stat = float(np.sum(z ** 2) / R["rms_z"] ** 2)
+            cdf = float(chi2.cdf(stat, len(z)))
+            res["sigma_ratio"] = {"live": float(np.sqrt(np.mean(z ** 2)) / R["rms_z"]), "backtest": 1.0, "n": int(len(z)),
+                                  "p_value": float(min(1.0, 2 * min(cdf, 1 - cdf)))}
+        bad = [k for k in ("hit", "cov90", "cov68", "sigma_ratio") if k in res and res[k]["p_value"] < ALPHA]
+        names = {"hit": "direction hit rate", "cov90": "90% band coverage", "cov68": "68% band coverage",
+                 "sigma_ratio": "size of forecast errors"}
+        res["departs_on"] = bad
+        res["verdict"] = ("consistent with the backtest so far" if not bad else
+                          "departs from the backtest on " + ", ".join(names[k] for k in bad))
+        out[mode] = res
+    return out
+
+
 def render_markdown(summary: dict, scored: list[dict], recent: int = 20) -> str:
     L = ["# Live forecast ledger", "",
          "Each line of `forecasts.jsonl` is the engine's forecast for the next NIFTY session, committed to this "
@@ -142,6 +201,26 @@ def render_markdown(summary: dict, scored: list[dict], recent: int = 20) -> str:
         if s["scored"] < 250:
             L += [f"With {s['scored']} scored sessions these numbers are mostly noise: a hit rate needs about 250 "
                   "sessions before ±6pp separates skill from luck.", ""]
+    vb = summary.get("vs_backtest") or {}
+    if vb:
+        L += ["## Is the live record what the backtest promised?", "",
+              "Each figure is tested against the backtest's own (exact binomial tests; σ ratio by χ²). "
+              f"A departure is flagged at p < {ALPHA:.4f} (5% split over four tests). A live record that keeps "
+              "departing from the backtest is the plainest evidence that the backtest was overfitted.", ""]
+        for mode, r in vb.items():
+            L.append(f"**{mode}** ({r['n']} scored): {r['verdict']}.")
+            rows = [(k, lbl) for k, lbl in (("hit", "direction hit rate"), ("cov90", "90% band coverage"),
+                                             ("cov68", "68% band coverage")) if k in r]
+            if rows or "sigma_ratio" in r:
+                L += ["", "| measure | live | backtest | range expected from the backtest | p |", "|---|---|---|---|---|"]
+                for k, lbl in rows:
+                    x = r[k]
+                    L.append(f"| {lbl} | {100 * x['live']:.1f}% (n {x['n']}) | {100 * x['backtest']:.1f}% | "
+                             f"{100 * x['expected_range'][0]:.1f}–{100 * x['expected_range'][1]:.1f}% | {x['p_value']:.3f} |")
+                if "sigma_ratio" in r:
+                    x = r["sigma_ratio"]
+                    L.append(f"| forecast error ÷ backtest error | {x['live']:.2f} | 1.00 | — | {x['p_value']:.3f} |")
+            L.append("")
     L += ["## Most recent", "", "| origin | target | ref close | P(up) | median | 90% band | actual | hit | in 90% |",
           "|---|---|---|---|---|---|---|---|---|"]
     for e in scored[-recent:][::-1]:
