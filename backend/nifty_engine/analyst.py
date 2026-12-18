@@ -364,7 +364,8 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
                                "HAR-RV-IV": 100 * safe_float(L.get("sig_har")) * math.sqrt(TD),
                                "India VIX × VRP": 100 * safe_float(L.get("sig_vix")) * math.sqrt(TD),
                                "India VIX (raw)": 100 * safe_float(L.get("sig_vix_raw")) * math.sqrt(TD),
-                               "Rough vol (RFSV)": 100 * safe_float(L.get("sig_rough")) * math.sqrt(TD)},
+                               "Rough vol (RFSV)": 100 * safe_float(L.get("sig_rough")) * math.sqrt(TD),
+                               "Realized GARCH": 100 * safe_float(L.get("sig_rgarch")) * math.sqrt(TD)},
         "garch": {**g.params(), "persistence": g.persistence, "half_life_days": g.half_life,
                   "long_run_vol_ann_pct": 100 * g.unconditional_vol,
                   "term_structure_ann_pct": [100 * s * math.sqrt(TD) * kappa for s in term]},
@@ -396,6 +397,25 @@ def vol_desk(wf, md: MarketData, fc: dict) -> dict:
                      + ("The RFSV forecast is one of the blended candidates."
                         if in_blend else "The RFSV forecast is shown for comparison only: in the 10-year test it did "
                         "not beat HAR-RV-IV on the dev half, so it is not in the blend."))}
+    rg = getattr(fm, "rgarch", None)
+    if rg is not None:
+        from .forecaster import MetaConfig
+        in_blend = "rgarch" in MetaConfig().vol_candidates
+        out["realized_garch"] = {
+            **{k: float(v) for k, v in rg.as_dict().items() if k in ("beta", "gamma", "phi", "tau1", "tau2",
+                                                                     "sigma_u", "persistence", "half_life_days")},
+            "in_blend": in_blend,
+            "forecast_ann_pct": 100 * safe_float(L.get("sig_rgarch")) * math.sqrt(TD),
+            "term_structure_ann_pct": [100 * math.sqrt(v * TD) for v in rg.forecast_var(22)],
+            "read": (f"Realized GARCH learns from the day's range as well as its return: persistence "
+                     f"{rg.persistence:.3f} (half-life {rg.half_life:.0f} sessions); the range tracks the latent "
+                     f"variance with φ = {rg.phi:.2f}; large moves either way lift it (τ₂ = {rg.tau2:+.3f})"
+                     + (f" and down days more than up days (τ₁ = {rg.tau1:+.3f}). " if rg.tau1 < -0.01 else
+                        f" and up days more than down days (τ₁ = {rg.tau1:+.3f}). " if rg.tau1 > 0.01 else
+                        f", with little asymmetry (τ₁ = {rg.tau1:+.3f}). ")
+                     + ("It is one of the blended candidates." if in_blend else
+                        "Shown for comparison only: in the 10-year test it did not beat the current blend on the "
+                        "dev half, so it is not blended."))}
     return out
 
 
@@ -699,6 +719,9 @@ def write_note(d: dict) -> str:
     if vol.get("rough"):
         md.append(f"- {vol['rough']['read']} RFSV forecast "
                   f"{_f(vol['rough']['forecast_ann_pct'], 1)}% annualised.")
+    if vol.get("realized_garch"):
+        md.append(f"- {vol['realized_garch']['read']} Forecast "
+                  f"{_f(vol['realized_garch']['forecast_ann_pct'], 1)}% annualised.")
 
     md += ["", "## Options desk", "",
            f"Expiry {opt['expiry']} ({opt['sessions_to_expiry']} sessions incl. session 1) · chain: "

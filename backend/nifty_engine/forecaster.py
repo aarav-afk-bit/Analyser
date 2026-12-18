@@ -43,7 +43,7 @@ from .data import ASIA_OPEN_CUES, asia_open_gap
 from .models import DIRECTION_MODELS, FittedModels, ModelSuite, _align_before, build_frame
 
 PRED_KEYS = DIRECTION_MODELS + ["global_cues", "gap", "sig_garch", "sig_garch2", "sig_har", "sig_vix",
-                                "sig_vix_raw", "markov_2", "hmm_2", "kalman_t", "sig_rough"]
+                                "sig_vix_raw", "markov_2", "hmm_2", "kalman_t", "sig_rough", "sig_rgarch"]
 QS = np.array([0.05, 0.10, 0.16, 0.25, 0.50, 0.75, 0.84, 0.90, 0.95])
 QNAMES = ["q05", "q10", "q16", "q25", "q50", "q75", "q84", "q90", "q95"]
 
@@ -57,8 +57,8 @@ class MetaConfig:
     max_abs_z: float = 0.35
     vol_window: int = 250
     # volatility forecasts blended by inverse trailing QLIKE; each name reads column sig_<name>.
-    # "rough" (RFSV, quant/rough_vol.py) is recorded but left out by default: see
-    # backtest/experiments/rough-vol.md for the dev/holdout test.
+    # "rough" (RFSV, quant/rough_vol.py) and "rgarch" (Realized GARCH, quant/realized_garch.py) are
+    # recorded but left out by default: see backtest/experiments/rough-vol.md and realized-garch.md.
     vol_candidates: tuple = ("garch", "har", "vix")
     break_window: int = 1500      # trailing sessions used for the break-length volatility multipliers
     break_shrink: float = 30.0    # pseudo-observations pulling each break multiplier toward the overall one
