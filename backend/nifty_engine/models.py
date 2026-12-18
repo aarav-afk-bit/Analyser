@@ -54,7 +54,7 @@ MODEL_LABELS = {
     "gap": "Opening-gap model",
 }
 LOGIT_FEATURES = ["z", "r5n", "r20n", "rsi_c", "dist20", "pctb", "volratio", "vix_chg", "vix_z", "tech", "gapz", "intraz"]
-GLOBAL_FEATURES = ["g_sp", "g_nq", "g_fx", "g_oil", "a_nk", "a_hs"]
+GLOBAL_FEATURES = ["g_sp", "g_nq", "g_fx", "g_oil", "a_nk", "a_hs", "a_ks"]
 
 
 # ── Feature frame ───────────────────────────────────────────────────────────

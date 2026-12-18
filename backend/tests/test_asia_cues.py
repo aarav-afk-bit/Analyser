@@ -60,3 +60,14 @@ def test_next_session_cue_needs_that_mornings_print():
     md.globals["nikkei"], md.global_opens["nikkei"] = c2, o2
     cues = next_session_cues(md, idx[-1], nxt)
     assert np.isclose(cues["a_nk"], np.log(1.01))
+
+
+def test_kospi_open_is_a_cue():
+    from nifty_engine.data import ASIA_OPEN_CUES, GLOBAL_SYMBOLS
+    assert GLOBAL_SYMBOLS["kospi"] == "^KS11" and ASIA_OPEN_CUES["kospi"] == "a_ks" and "a_ks" in GLOBAL_FEATURES
+    md = synthetic_market(n_days=400, seed=2)
+    o, c = _asia(md.nifty.index)
+    md.globals["kospi"], md.global_opens["kospi"] = c, o
+    F, _ = build_frame(md)
+    g = asia_open_gap(o, c)
+    assert F["a_ks"].notna().sum() == len(g) and F["a_nk"].isna().all()

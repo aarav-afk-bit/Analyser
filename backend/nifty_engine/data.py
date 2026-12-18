@@ -43,6 +43,7 @@ GLOBAL_SYMBOLS = {
     "nasdaq": "^IXIC",
     "nikkei": "^N225",
     "hangseng": "^HSI",
+    "kospi": "^KS11",
     "usdinr": "INR=X",
     "brent": "BZ=F",
     "us10y": "^TNX",
@@ -50,9 +51,9 @@ GLOBAL_SYMBOLS = {
 }
 
 # Asian indices whose opening print is known before NSE opens at 09:15 IST:
-# Nikkei 225 opens at 09:00 JST (05:30 IST), Hang Seng at 09:30 HKT (07:00 IST).
+# Nikkei 225 and KOSPI open at 09:00 JST/KST (05:30 IST), Hang Seng at 09:30 HKT (07:00 IST).
 # Their opening gap on the NSE session's own date is a legitimate pre-open cue.
-ASIA_OPEN_CUES = {"nikkei": "a_nk", "hangseng": "a_hs"}
+ASIA_OPEN_CUES = {"nikkei": "a_nk", "hangseng": "a_hs", "kospi": "a_ks"}
 
 
 @dataclass
