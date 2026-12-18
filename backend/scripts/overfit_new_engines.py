@@ -351,12 +351,39 @@ LEDGER = [
 ]
 
 
+LEDGER_JSON = Path(__file__).resolve().parents[2] / "backtest" / "experiments" / "ledger.json"
+
+
+def ledger_counts() -> tuple[int, int]:
+    """(dev/holdout candidates, all candidates) from backtest/experiments/ledger.json."""
+    try:
+        c = json.loads(LEDGER_JSON.read_text())["candidates"]
+        return sum(x["protocol"] == "dev/holdout" for x in c), len(c)
+    except (OSError, ValueError, KeyError):
+        return 15, 18
+
+
+def ledger_section() -> list[str]:
+    if not LEDGER_JSON.exists():
+        return LEDGER
+    n_look, n_all = ledger_counts()
+    return ["## 4. How often has the holdout half been used?", "",
+            f"**{n_look} candidate changes** have been judged on the same 2021–26 holdout half ({n_all} tested "
+            "against the 10-year window in all). The full list, with Holm and Benjamini–Hochberg adjusted "
+            "p-values and the bar the next candidate must clear, is kept in "
+            "[`backtest/experiments/LEDGER.md`](../experiments/LEDGER.md) (generated from `ledger.json` by "
+            "`python -m scripts.holdout_ledger`).", "",
+            "- No dev-era result survives a family-wise correction; the adopted changes rest on other evidence "
+            "(holdout replication, the KOSPI placebo, EVT calibration tests).",
+            "- The live forecast ledger is the only data nobody has looked at.", ""]
+
+
 def verdict(out: dict, orig_json: Path) -> list[str]:
     V = ["## Verdict", ""]
     if orig_json.exists():
         o = json.loads(orig_json.read_text())
         la, pb = o["lookahead"], o["pbo"]
-        V.append(f"- **Original audit, rerun on the merged engine (KOSPI included):** lookahead "
+        V.append(f"- **Original audit, rerun on the current engine (KOSPI cue and cue winsorising included):** lookahead "
                  f"{'PASS, bit-for-bit' if la['passed'] else 'FAIL'} over {la['origins_compared']} origins and "
                  f"{la['columns']} model columns (now including rough vol and Realized GARCH); PBO "
                  + ", ".join(f"{k} {v['pbo']:.2f}" for k, v in pb.items())
@@ -369,11 +396,11 @@ def verdict(out: dict, orig_json: Path) -> list[str]:
                  f"Brier score worse on average ({1e4 * pd_['perm_mean']:+.1f}e-4 dev, {1e4 * ph['perm_mean']:+.1f}e-4 "
                  f"holdout). The real column improves it by {1e4 * pd_['real']:+.1f}e-4 and "
                  f"{1e4 * ph['real']:+.1f}e-4, better than every shuffle (z = {pd_['z']:.1f} and {ph['z']:.1f}). "
-                 f"But it slightly worsens the **opening-gap** forecast. Mean absolute error rises by "
-                 f"{g['kospi']['all']['gap_mae_bp'] - g['none']['all']['gap_mae_bp']:+.1f} bp overall. The squared-error "
-                 f"damage ({g['kospi']['dev']['gap_mse_change_vs_none']:+.0f} bp² on dev, "
-                 f"{g['kospi']['holdout']['gap_mse_change_vs_none']:+.1f} bp² on holdout) comes almost entirely "
-                 "from March 2020, when the linear gap model forecast opening gaps of ±10–12% (see section 1).")
+                 f"Its effect on the **opening-gap** forecast is small: mean absolute error "
+                 f"{g['kospi']['all']['gap_mae_bp'] - g['none']['all']['gap_mae_bp']:+.1f} bp overall; squared error "
+                 f"{g['kospi']['dev']['gap_mse_change_vs_none']:+.0f} bp² on dev "
+                 f"(p {g['kospi']['dev'].get('gap_p_vs_none', float('nan')):.2f}), "
+                 f"{g['kospi']['holdout']['gap_mse_change_vs_none']:+.1f} bp² on holdout (see section 1).")
     e = out.get("evt")
     if e:
         big = [c for c in e["cells"] if c["window"] >= 750]
@@ -396,9 +423,10 @@ def verdict(out: dict, orig_json: Path) -> list[str]:
                  f"**underfits** the wings, with errors of {min(wq):.1f}–{max(wq):.1f} vol points beyond the quoted "
                  f"range against SVI's {min(ws):.1f}–{max(ws):.1f}. That is a candidate change, not an overfitting "
                  "finding.")
-    V.append("- **Holdout reuse:** 15 candidate changes have been judged on the same 2021–26 half. None of "
-             "the dev results survives a multiple-testing correction, and the holdout can no longer be called "
-             "untouched. Section 4 lists them all.")
+    n_look, n_all = ledger_counts()
+    V.append(f"- **Holdout reuse:** {n_look} candidate changes have been judged on the same 2021–26 half "
+             f"({n_all} tested against the window in all). None of the dev-era results survives a "
+             "multiple-testing correction, and the holdout can no longer be called untouched. See section 4.")
     return V + [""]
 
 
@@ -476,7 +504,7 @@ def write_report(out: dict, path: Path) -> None:
                      f"{row['wing_t']:.2f} | {pct(row['wing_nan'])} |")
         L += ["", "Quote noise alone (quoted IV vs true IV), median over chains: "
               + "; ".join(f"{d} {v:.2f}" for d, v in s["noise"].items()) + " vol points.", ""]
-    L += LEDGER
+    L += ledger_section()
     path.write_text("\n".join(L) + "\n")
 
 

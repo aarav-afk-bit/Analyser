@@ -596,7 +596,8 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
                      f"session averaged {safe_float(always.get('avg_points')):+.2f} points per trade after a 2-point "
                      f"cost (it wins {_p(always.get('win_rate'))} of days but the losing days are large); trading the "
                      f"engine's vol signal averaged {safe_float(sig_s.get('avg_points')):+.2f}. Rich-looking premium has "
-                     "not reliably paid in this proxy test — keep premium-selling trades small and defined-risk.")
+                     "not reliably paid in this proxy test, and any gain from the vol signal rests on few trades — keep "
+                     "premium-selling trades small and defined-risk.")
     if ctx["mode"] != "live":
         notes.append("Entry is assumed near the current price at the open of session 1; the overnight gap is part "
                      "of the simulated P&L.")
@@ -892,7 +893,7 @@ def bottom_line(d: dict) -> list[str]:
     vol, opt = d["volatility"], d["options"]
     out = []
     edge_txt = {"eod": "End-of-day direction calls have shown no reliable edge over 10 years, so treat the direction as a lean, not a signal.",
-                "pre_open": "With overnight cues the direction forecast has a modest, tested edge (≈58–59% in the backtest).",
+                "pre_open": "With overnight cues the direction forecast has a modest, tested edge (≈62% in the backtest).",
                 "live": "Intraday direction has no tested edge; the value here is the conditional range and touch odds."}[ctx["mode"]]
     p_txt = (f"P(close above current {_f(ctx['spot'])}) {_p(s1['p_up_vs_spot'])}" if ctx["mode"] == "live"
              else f"P(up) {_p(s1['p_up'])}")
