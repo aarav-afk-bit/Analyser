@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import math
 from typing import Any, Iterable
 
@@ -77,8 +78,39 @@ def _parse_hhmm(s: str) -> dt.time:
     return dt.time(int(h), int(m))
 
 
+@functools.lru_cache(maxsize=64)
+def nse_holidays(year: int) -> dict:
+    """NSE trading holidays for `year` as {date: name}, from the `holidays` package's XNSE calendar
+    (compiled from NSE's annual holiday circulars). {} if the package is unavailable."""
+    try:
+        import holidays as _hol
+        return {d: str(n) for d, n in _hol.financial_holidays("XNSE", years=year).items()}
+    except Exception:  # package missing or calendar unavailable: fall back to fixed dates + extras
+        return {}
+
+
+@functools.lru_cache(maxsize=1)
+def nse_confirmed_through() -> int | None:
+    """Last year for which the bundled XNSE calendar is taken from NSE's published circulars (its
+    confirmed Eid and Muharram dates end there). Later years are rule-based: lunar festival dates are
+    estimates and some holidays may be missing until NSE publishes the year's list."""
+    try:
+        from holidays.financial.national_stock_exchange_of_india import (
+            NationalStockExchangeOfIndiaIslamicHolidays as Isl)
+        ends = []
+        for name in ("ASHURA", "EID_AL_ADHA", "EID_AL_FITR"):
+            rng = getattr(Isl, f"{name}_DATES_CONFIRMED_YEARS_CUSTOM_CALENDAR", None) or \
+                getattr(Isl, f"{name}_DATES_CONFIRMED_YEARS", None)
+            if rng:
+                ends.append(int(rng[1]))
+        return min(ends) if ends else None
+    except Exception:
+        return None
+
+
 class TradingCalendar:
-    """NSE trading calendar: weekends + fixed-date holidays + configured extras."""
+    """NSE trading calendar: weekends, NSE's published holidays (festivals included, via the
+    `holidays` package), fixed-date national holidays, and configured extras (NIFTY_HOLIDAYS)."""
 
     def __init__(self, market: MarketConventions | None = None):
         self.market = market or MarketConventions()
@@ -92,7 +124,28 @@ class TradingCalendar:
                 continue
 
     def is_holiday(self, d: dt.date) -> bool:
-        return d.strftime("%m-%d") in FIXED_DATE_HOLIDAYS or d in self._extra
+        return d.strftime("%m-%d") in FIXED_DATE_HOLIDAYS or d in self._extra or d in nse_holidays(d.year)
+
+    def holiday_name(self, d: dt.date) -> str | None:
+        if d in self._extra:
+            return "configured holiday (NIFTY_HOLIDAYS)"
+        name = nse_holidays(d.year).get(d)
+        if name:
+            return name
+        return "national holiday" if d.strftime("%m-%d") in FIXED_DATE_HOLIDAYS else None
+
+    def coverage_warning(self, d: dt.date) -> str | None:
+        """A warning when `d` falls in a year whose NSE holiday list is not confirmed in the bundled
+        calendar (festival holidays may then be missing or approximate), else None."""
+        last = nse_confirmed_through()
+        if last is None:
+            return ("The NSE holiday calendar is unavailable (install the `holidays` package): only weekends and "
+                    "fixed-date national holidays are known. Add festival holidays with NIFTY_HOLIDAYS.")
+        if d.year > last:
+            return (f"NSE's {d.year} holiday list is not in the bundled calendar yet (confirmed through {last}): "
+                    f"festival holidays in {d.year} may be missing or estimated. Check NSE's circular and add any "
+                    "missing dates with NIFTY_HOLIDAYS, or update the `holidays` package.")
+        return None
 
     def is_trading_day(self, d: dt.date) -> bool:
         return d.weekday() < 5 and not self.is_holiday(d)
