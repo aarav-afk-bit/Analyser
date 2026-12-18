@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Panel, Stat } from "../components/Panel";
+import { LiveLedger } from "./LiveLedger";
 import { Markdown } from "../components/Markdown";
 import { fmt, prob } from "../format";
 import { OverfittingAudit } from "./OverfittingAudit";
@@ -35,6 +36,7 @@ export default function BacktestPage() {
             the test period, but the model design was chosen by people who knew how markets behaved over it; the audit below checks how much that matters.
           </p>
         </div>
+        <LiveLedger />
         {err && <div className="bg-bear/10 border border-bear/30 rounded-lg px-4 py-3 text-sm text-bear font-mono">⚠ {err}</div>}
         {res && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
