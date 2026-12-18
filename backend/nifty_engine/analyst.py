@@ -37,7 +37,7 @@ from .data_quality import audit_market
 from .forecaster import QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
-from .options import (build_candidates, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
+from .options import (build_candidates, carry, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
                       payoff_curve, recommend)
 from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simulate_daily_to_horizon,
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
@@ -413,6 +413,9 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
         chain = model_chain(spot, vix_now / 100, T, mkt, expiry=expiry)
     else:
         fill_chain_iv(chain, spot, T, mkt)
+        if chain.forward:
+            # price everything on the parity forward, so a strategy's value at entry equals its quoted cost
+            mkt = dataclasses.replace(mkt, dividend_yield=carry(chain, spot, T, mkt)[1])
         chain.smile = fit_smile(chain, spot, T, mkt)
         if chain.smile is None:
             notes.append("Too few usable out-of-the-money quotes to fit the smile; strikes without a quote are "
