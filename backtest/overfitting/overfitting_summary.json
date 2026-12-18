@@ -7,7 +7,7 @@
  "lookahead": {
   "cut_date": "2024-12-05",
   "origins_compared": 2715,
-  "columns": 19,
+  "columns": 21,
   "max_abs_diff_model_forecasts": 0.0,
   "max_abs_diff_final_forecasts": 0.0,
   "nan_pattern_mismatches": 0,
@@ -21,13 +21,13 @@
    "eod_brier_skill": 0.002363,
    "always_up": 0.540365,
    "pre_hit": 0.624341,
-   "pre_auc": 0.663021,
-   "pre_brier_skill": 0.082744,
+   "pre_auc": 0.665853,
+   "pre_brier_skill": 0.086811,
    "qlike": 1.404701,
    "cov90": 0.896957,
    "cov68": 0.668966,
    "dir_sharpe": 0.008292,
-   "gap_corr": 0.599114,
+   "gap_corr": 0.584287,
    "model_ic": {
     "markov": 0.056965,
     "hmm": -0.02601,
@@ -37,7 +37,7 @@
     "logistic": 0.019372,
     "technical": -0.068217,
     "mean_reversion": -0.075657,
-    "global_cues": 0.334127
+    "global_cues": 0.335869
    }
   },
   "null1": {
@@ -46,14 +46,14 @@
    "eod_auc": 0.504299,
    "eod_brier_skill": 0.001338,
    "always_up": 0.533469,
-   "pre_hit": 0.525761,
-   "pre_auc": 0.499686,
-   "pre_brier_skill": -0.000727,
+   "pre_hit": 0.529817,
+   "pre_auc": 0.498027,
+   "pre_brier_skill": -0.000289,
    "qlike": 1.554042,
    "cov90": 0.902231,
    "cov68": 0.677485,
    "dir_sharpe": 0.04016,
-   "gap_corr": -0.019006,
+   "gap_corr": 0.014202,
    "model_ic": {
     "markov": -0.023682,
     "hmm": -0.004531,
@@ -63,7 +63,7 @@
     "logistic": 0.015362,
     "technical": -0.010902,
     "mean_reversion": -0.01442,
-    "global_cues": -0.007987
+    "global_cues": 0.012325
    }
   },
   "null2": {
@@ -72,14 +72,14 @@
    "eod_auc": 0.508648,
    "eod_brier_skill": 0.003198,
    "always_up": 0.511968,
-   "pre_hit": 0.513185,
-   "pre_auc": 0.501954,
-   "pre_brier_skill": 0.00077,
+   "pre_hit": 0.511968,
+   "pre_auc": 0.503259,
+   "pre_brier_skill": 0.002582,
    "qlike": 1.54801,
    "cov90": 0.896957,
    "cov68": 0.675862,
    "dir_sharpe": -0.02537,
-   "gap_corr": 0.039472,
+   "gap_corr": 0.007995,
    "model_ic": {
     "markov": -0.016407,
     "hmm": 0.000205,
@@ -89,7 +89,7 @@
     "logistic": 0.01912,
     "technical": -0.035886,
     "mean_reversion": -0.043032,
-    "global_cues": 0.007528
+    "global_cues": -0.018007
    }
   },
   "null3": {
@@ -98,14 +98,14 @@
    "eod_auc": 0.496986,
    "eod_brier_skill": 0.001671,
    "always_up": 0.507099,
-   "pre_hit": 0.507505,
-   "pre_auc": 0.49237,
-   "pre_brier_skill": 0.000266,
+   "pre_hit": 0.499797,
+   "pre_auc": 0.488951,
+   "pre_brier_skill": -0.000653,
    "qlike": 1.529934,
    "cov90": 0.892901,
    "cov68": 0.670588,
    "dir_sharpe": -0.020538,
-   "gap_corr": -0.027528,
+   "gap_corr": 0.016345,
    "model_ic": {
     "markov": -0.011005,
     "hmm": -0.022155,
@@ -115,7 +115,7 @@
     "logistic": -0.03858,
     "technical": -0.011944,
     "mean_reversion": -0.019582,
-    "global_cues": -0.041762
+    "global_cues": -0.016614
    }
   },
   "shifted": {
@@ -124,14 +124,14 @@
    "eod_auc": 0.500841,
    "eod_brier_skill": 0.002363,
    "always_up": 0.540365,
-   "pre_hit": 0.524544,
-   "pre_auc": 0.491938,
-   "pre_brier_skill": -0.000669,
+   "pre_hit": 0.524949,
+   "pre_auc": 0.49207,
+   "pre_brier_skill": -0.000632,
    "qlike": 1.404701,
    "cov90": 0.896957,
    "cov68": 0.668966,
    "dir_sharpe": 0.008292,
-   "gap_corr": 0.000638,
+   "gap_corr": 0.013608,
    "model_ic": {
     "markov": 0.056965,
     "hmm": -0.02601,
@@ -141,7 +141,7 @@
     "logistic": 0.019372,
     "technical": -0.068217,
     "mean_reversion": -0.075657,
-    "global_cues": 0.006446
+    "global_cues": 0.000218
    }
   }
  },
@@ -232,18 +232,18 @@
    {
     "key": "global_cues",
     "model": "Overnight global cues",
-    "ic_in_sample": 0.34926,
-    "ic_out_of_sample": 0.334127,
+    "ic_in_sample": 0.358998,
+    "ic_out_of_sample": 0.335869,
     "n_is": 23925,
     "n_oos": 2465,
-    "oos_t": 16.589013,
+    "oos_t": 16.675472,
     "avg_weight": null
    },
    {
     "key": "gap",
     "model": "Opening-gap model (corr. with actual gap)",
-    "ic_in_sample": 0.668535,
-    "ic_out_of_sample": 0.599114,
+    "ic_in_sample": 0.654526,
+    "ic_out_of_sample": 0.584287,
     "n_is": 23925,
     "n_oos": 2465,
     "oos_t": null,
@@ -266,8 +266,8 @@
   "seed_sd": {
    "eod_auc": 0.000518,
    "eod_brier_skill": 0.000166,
-   "pre_auc": 0.000531,
-   "pre_brier_skill": 0.000557,
+   "pre_auc": 0.000397,
+   "pre_brier_skill": 0.000445,
    "qlike": 6e-06,
    "cov90": 0.000363
   },
@@ -276,8 +276,8 @@
     "name": "DEFAULT",
     "eod_auc": 0.500841,
     "eod_brier_skill": 0.002363,
-    "pre_auc": 0.663021,
-    "pre_brier_skill": 0.082744,
+    "pre_auc": 0.665853,
+    "pre_brier_skill": 0.086811,
     "qlike": 1.404701,
     "cov90": 0.896957
    },
@@ -285,8 +285,8 @@
     "name": "seed1",
     "eod_auc": 0.500841,
     "eod_brier_skill": 0.002363,
-    "pre_auc": 0.663021,
-    "pre_brier_skill": 0.082744,
+    "pre_auc": 0.665853,
+    "pre_brier_skill": 0.086811,
     "qlike": 1.404701,
     "cov90": 0.896957
    },
@@ -294,8 +294,8 @@
     "name": "seed2",
     "eod_auc": 0.500841,
     "eod_brier_skill": 0.002363,
-    "pre_auc": 0.663021,
-    "pre_brier_skill": 0.082744,
+    "pre_auc": 0.665845,
+    "pre_brier_skill": 0.086799,
     "qlike": 1.404701,
     "cov90": 0.896957
    },
@@ -303,8 +303,8 @@
     "name": "seed3",
     "eod_auc": 0.502,
     "eod_brier_skill": 0.002735,
-    "pre_auc": 0.664208,
-    "pre_brier_skill": 0.083989,
+    "pre_auc": 0.666739,
+    "pre_brier_skill": 0.087803,
     "qlike": 1.404688,
     "cov90": 0.897769
    },
@@ -312,8 +312,8 @@
     "name": "seed4",
     "eod_auc": 0.500841,
     "eod_brier_skill": 0.002363,
-    "pre_auc": 0.663021,
-    "pre_brier_skill": 0.082744,
+    "pre_auc": 0.665853,
+    "pre_brier_skill": 0.086811,
     "qlike": 1.404701,
     "cov90": 0.896957
    }
@@ -323,8 +323,8 @@
     "name": "refit10",
     "eod_auc": 0.499798,
     "eod_brier_skill": 0.002217,
-    "pre_auc": 0.6629,
-    "pre_brier_skill": 0.082612,
+    "pre_auc": 0.666168,
+    "pre_brier_skill": 0.087093,
     "qlike": 1.404315,
     "cov90": 0.896552
    },
@@ -332,8 +332,8 @@
     "name": "refit40",
     "eod_auc": 0.500036,
     "eod_brier_skill": 0.002123,
-    "pre_auc": 0.662285,
-    "pre_brier_skill": 0.082467,
+    "pre_auc": 0.665565,
+    "pre_brier_skill": 0.086638,
     "qlike": 1.404887,
     "cov90": 0.897769
    },
@@ -341,8 +341,8 @@
     "name": "markov3",
     "eod_auc": 0.501342,
     "eod_brier_skill": 0.002209,
-    "pre_auc": 0.660712,
-    "pre_brier_skill": 0.081097,
+    "pre_auc": 0.663887,
+    "pre_brier_skill": 0.085134,
     "qlike": 1.404719,
     "cov90": 0.897363
    },
@@ -350,8 +350,8 @@
     "name": "markov7",
     "eod_auc": 0.501054,
     "eod_brier_skill": 0.002246,
-    "pre_auc": 0.662682,
-    "pre_brier_skill": 0.082309,
+    "pre_auc": 0.665662,
+    "pre_brier_skill": 0.086546,
     "qlike": 1.404814,
     "cov90": 0.898174
    },
@@ -359,8 +359,8 @@
     "name": "hmm2",
     "eod_auc": 0.500591,
     "eod_brier_skill": 0.002335,
-    "pre_auc": 0.662986,
-    "pre_brier_skill": 0.082736,
+    "pre_auc": 0.665942,
+    "pre_brier_skill": 0.086856,
     "qlike": 1.404707,
     "cov90": 0.896957
    },
@@ -368,8 +368,8 @@
     "name": "hmm4",
     "eod_auc": 0.503586,
     "eod_brier_skill": 0.002825,
-    "pre_auc": 0.664223,
-    "pre_brier_skill": 0.083973,
+    "pre_auc": 0.666678,
+    "pre_brier_skill": 0.087722,
     "qlike": 1.404687,
     "cov90": 0.897769
    },
@@ -377,8 +377,8 @@
     "name": "logit5",
     "eod_auc": 0.500749,
     "eod_brier_skill": 0.00233,
-    "pre_auc": 0.662895,
-    "pre_brier_skill": 0.082702,
+    "pre_auc": 0.665692,
+    "pre_brier_skill": 0.086616,
     "qlike": 1.404715,
     "cov90": 0.896957
    },
@@ -386,8 +386,8 @@
     "name": "logit80",
     "eod_auc": 0.501279,
     "eod_brier_skill": 0.002244,
-    "pre_auc": 0.663009,
-    "pre_brier_skill": 0.082617,
+    "pre_auc": 0.666035,
+    "pre_brier_skill": 0.086846,
     "qlike": 1.404692,
     "cov90": 0.897769
    }
@@ -397,8 +397,8 @@
     "name": "ic_window=125",
     "eod_auc": 0.510335,
     "eod_brier_skill": 0.003418,
-    "pre_auc": 0.664328,
-    "pre_brier_skill": 0.084764,
+    "pre_auc": 0.667527,
+    "pre_brier_skill": 0.08889,
     "qlike": 1.404766,
     "cov90": 0.898174
    },
@@ -406,8 +406,8 @@
     "name": "ic_window=500",
     "eod_auc": 0.502982,
     "eod_brier_skill": 0.001546,
-    "pre_auc": 0.663351,
-    "pre_brier_skill": 0.08269,
+    "pre_auc": 0.666404,
+    "pre_brier_skill": 0.086685,
     "qlike": 1.404816,
     "cov90": 0.898986
    },
@@ -415,8 +415,8 @@
     "name": "ic_window=1000",
     "eod_auc": 0.509341,
     "eod_brier_skill": 0.002564,
-    "pre_auc": 0.664907,
-    "pre_brier_skill": 0.084023,
+    "pre_auc": 0.667309,
+    "pre_brier_skill": 0.087446,
     "qlike": 1.404788,
     "cov90": 0.89858
    },
@@ -424,8 +424,8 @@
     "name": "calib_window=250",
     "eod_auc": 0.508727,
     "eod_brier_skill": 0.002119,
-    "pre_auc": 0.655903,
-    "pre_brier_skill": 0.075698,
+    "pre_auc": 0.658527,
+    "pre_brier_skill": 0.079433,
     "qlike": 1.40311,
     "cov90": 0.899797
    },
@@ -433,8 +433,8 @@
     "name": "calib_window=1000",
     "eod_auc": 0.50186,
     "eod_brier_skill": 0.002088,
-    "pre_auc": 0.664919,
-    "pre_brier_skill": 0.084457,
+    "pre_auc": 0.667718,
+    "pre_brier_skill": 0.088197,
     "qlike": 1.402435,
     "cov90": 0.898986
    },
@@ -442,8 +442,8 @@
     "name": "calib_window=1500",
     "eod_auc": 0.499943,
     "eod_brier_skill": 0.00214,
-    "pre_auc": 0.664831,
-    "pre_brier_skill": 0.084683,
+    "pre_auc": 0.667974,
+    "pre_brier_skill": 0.088807,
     "qlike": 1.400336,
     "cov90": 0.899797
    },
@@ -451,8 +451,8 @@
     "name": "pool_window=250",
     "eod_auc": 0.524041,
     "eod_brier_skill": 0.004192,
-    "pre_auc": 0.663457,
-    "pre_brier_skill": 0.082913,
+    "pre_auc": 0.665941,
+    "pre_brier_skill": 0.086109,
     "qlike": 1.404701,
     "cov90": 0.894523
    },
@@ -460,8 +460,8 @@
     "name": "pool_window=500",
     "eod_auc": 0.497006,
     "eod_brier_skill": 0.001195,
-    "pre_auc": 0.662093,
-    "pre_brier_skill": 0.081819,
+    "pre_auc": 0.66485,
+    "pre_brier_skill": 0.085666,
     "qlike": 1.404701,
     "cov90": 0.896957
    },
@@ -469,8 +469,8 @@
     "name": "pool_window=1000",
     "eod_auc": 0.51029,
     "eod_brier_skill": 0.00307,
-    "pre_auc": 0.66364,
-    "pre_brier_skill": 0.083438,
+    "pre_auc": 0.666204,
+    "pre_brier_skill": 0.087096,
     "qlike": 1.404701,
     "cov90": 0.897769
    },
@@ -478,8 +478,8 @@
     "name": "pool_window=1500",
     "eod_auc": 0.495274,
     "eod_brier_skill": 0.001885,
-    "pre_auc": 0.662896,
-    "pre_brier_skill": 0.083029,
+    "pre_auc": 0.665727,
+    "pre_brier_skill": 0.086915,
     "qlike": 1.404701,
     "cov90": 0.899797
    },
@@ -487,8 +487,8 @@
     "name": "min_history=60",
     "eod_auc": 0.500145,
     "eod_brier_skill": 0.002316,
-    "pre_auc": 0.662804,
-    "pre_brier_skill": 0.082591,
+    "pre_auc": 0.665712,
+    "pre_brier_skill": 0.086742,
     "qlike": 1.404725,
     "cov90": 0.896957
    },
@@ -496,8 +496,8 @@
     "name": "min_history=250",
     "eod_auc": 0.500721,
     "eod_brier_skill": 0.002373,
-    "pre_auc": 0.663184,
-    "pre_brier_skill": 0.082849,
+    "pre_auc": 0.666133,
+    "pre_brier_skill": 0.086958,
     "qlike": 1.404681,
     "cov90": 0.896552
    },
@@ -505,8 +505,8 @@
     "name": "max_abs_z=0.15",
     "eod_auc": 0.502145,
     "eod_brier_skill": 0.002453,
-    "pre_auc": 0.662991,
-    "pre_brier_skill": 0.082727,
+    "pre_auc": 0.665814,
+    "pre_brier_skill": 0.08678,
     "qlike": 1.404704,
     "cov90": 0.897769
    },
@@ -514,8 +514,8 @@
     "name": "max_abs_z=0.25",
     "eod_auc": 0.501265,
     "eod_brier_skill": 0.002553,
-    "pre_auc": 0.66304,
-    "pre_brier_skill": 0.082744,
+    "pre_auc": 0.665876,
+    "pre_brier_skill": 0.086827,
     "qlike": 1.404713,
     "cov90": 0.896957
    },
@@ -523,8 +523,8 @@
     "name": "max_abs_z=0.5",
     "eod_auc": 0.500768,
     "eod_brier_skill": 0.002182,
-    "pre_auc": 0.662977,
-    "pre_brier_skill": 0.082707,
+    "pre_auc": 0.665825,
+    "pre_brier_skill": 0.086791,
     "qlike": 1.404698,
     "cov90": 0.896957
    },
@@ -532,8 +532,8 @@
     "name": "max_abs_z=0.75",
     "eod_auc": 0.500768,
     "eod_brier_skill": 0.002182,
-    "pre_auc": 0.662977,
-    "pre_brier_skill": 0.082707,
+    "pre_auc": 0.665825,
+    "pre_brier_skill": 0.086791,
     "qlike": 1.404698,
     "cov90": 0.896957
    },
@@ -541,8 +541,8 @@
     "name": "vol_window=60",
     "eod_auc": 0.50109,
     "eod_brier_skill": 0.002382,
-    "pre_auc": 0.662973,
-    "pre_brier_skill": 0.082732,
+    "pre_auc": 0.665868,
+    "pre_brier_skill": 0.086818,
     "qlike": 1.404371,
     "cov90": 0.897769
    },
@@ -550,8 +550,8 @@
     "name": "vol_window=125",
     "eod_auc": 0.500745,
     "eod_brier_skill": 0.002339,
-    "pre_auc": 0.662971,
-    "pre_brier_skill": 0.082697,
+    "pre_auc": 0.665798,
+    "pre_brier_skill": 0.086761,
     "qlike": 1.404336,
     "cov90": 0.898174
    },
@@ -559,8 +559,8 @@
     "name": "vol_window=500",
     "eod_auc": 0.501028,
     "eod_brier_skill": 0.002376,
-    "pre_auc": 0.662975,
-    "pre_brier_skill": 0.082721,
+    "pre_auc": 0.665768,
+    "pre_brier_skill": 0.0868,
     "qlike": 1.405137,
     "cov90": 0.897363
    },
@@ -568,8 +568,8 @@
     "name": "vol_window=1000",
     "eod_auc": 0.501027,
     "eod_brier_skill": 0.00239,
-    "pre_auc": 0.662959,
-    "pre_brier_skill": 0.082682,
+    "pre_auc": 0.66579,
+    "pre_brier_skill": 0.08682,
     "qlike": 1.405441,
     "cov90": 0.897363
    },
@@ -577,8 +577,8 @@
     "name": "break_window=500",
     "eod_auc": 0.499694,
     "eod_brier_skill": 0.002248,
-    "pre_auc": 0.662982,
-    "pre_brier_skill": 0.082631,
+    "pre_auc": 0.665813,
+    "pre_brier_skill": 0.086667,
     "qlike": 1.405994,
     "cov90": 0.896146
    },
@@ -586,8 +586,8 @@
     "name": "break_window=1000",
     "eod_auc": 0.50127,
     "eod_brier_skill": 0.00239,
-    "pre_auc": 0.663092,
-    "pre_brier_skill": 0.08284,
+    "pre_auc": 0.665988,
+    "pre_brier_skill": 0.086759,
     "qlike": 1.404738,
     "cov90": 0.897363
    },
@@ -595,8 +595,8 @@
     "name": "break_window=2500",
     "eod_auc": 0.500383,
     "eod_brier_skill": 0.002302,
-    "pre_auc": 0.662967,
-    "pre_brier_skill": 0.082689,
+    "pre_auc": 0.665912,
+    "pre_brier_skill": 0.086815,
     "qlike": 1.404416,
     "cov90": 0.89858
    },
@@ -604,8 +604,8 @@
     "name": "break_shrink=5.0",
     "eod_auc": 0.500524,
     "eod_brier_skill": 0.002366,
-    "pre_auc": 0.66297,
-    "pre_brier_skill": 0.082822,
+    "pre_auc": 0.665739,
+    "pre_brier_skill": 0.086762,
     "qlike": 1.404514,
     "cov90": 0.89858
    },
@@ -613,8 +613,8 @@
     "name": "break_shrink=15.0",
     "eod_auc": 0.501113,
     "eod_brier_skill": 0.002414,
-    "pre_auc": 0.662995,
-    "pre_brier_skill": 0.08279,
+    "pre_auc": 0.665718,
+    "pre_brier_skill": 0.086732,
     "qlike": 1.404477,
     "cov90": 0.897363
    },
@@ -622,8 +622,8 @@
     "name": "break_shrink=60.0",
     "eod_auc": 0.500302,
     "eod_brier_skill": 0.002265,
-    "pre_auc": 0.662981,
-    "pre_brier_skill": 0.082642,
+    "pre_auc": 0.66575,
+    "pre_brier_skill": 0.086693,
     "qlike": 1.405417,
     "cov90": 0.896552
    },
@@ -631,8 +631,8 @@
     "name": "break_shrink=120.0",
     "eod_auc": 0.500452,
     "eod_brier_skill": 0.002213,
-    "pre_auc": 0.663065,
-    "pre_brier_skill": 0.082635,
+    "pre_auc": 0.665804,
+    "pre_brier_skill": 0.086686,
     "qlike": 1.406815,
     "cov90": 0.896552
    }
@@ -647,12 +647,12 @@
     0.006375
    ],
    "pre_auc": [
-    0.654281,
-    0.666625
+    0.656907,
+    0.669641
    ],
    "pre_brier_skill": [
-    0.073878,
-    0.085869
+    0.077958,
+    0.089857
    ],
    "qlike": [
     1.399472,
@@ -666,8 +666,8 @@
   "share_of_configs_beating_default": {
    "eod_auc": 0.697368,
    "eod_brier_skill": 0.513158,
-   "pre_auc": 0.5,
-   "pre_brier_skill": 0.5,
+   "pre_auc": 0.578947,
+   "pre_brier_skill": 0.486842,
    "qlike": 0.526316,
    "cov90": 0.592105
   },
@@ -683,12 +683,12 @@
    "p_best_is_below_oos_median": 0.27296
   },
   "pre_open_brier": {
-   "pbo": 0.316706,
+   "pbo": 0.331779,
    "n_splits": 12870,
    "n_configs": 76,
-   "median_logit": 0.732368,
-   "degradation_slope": -0.987477,
-   "p_best_is_below_oos_median": 0.316706
+   "median_logit": 0.792238,
+   "degradation_slope": -0.994173,
+   "p_best_is_below_oos_median": 0.331779
   },
   "volatility_qlike": {
    "pbo": 0.386713,
@@ -707,88 +707,88 @@
     "eod_auc": 0.46525,
     "pre_auc": 0.737443,
     "eod_brier_skill": 0.034962,
-    "pre_brier_skill": 0.175103,
+    "pre_brier_skill": 0.175903,
     "cov90": 0.927419
    },
    {
     "year": 2018,
     "n": 245,
     "eod_auc": 0.491955,
-    "pre_auc": 0.702132,
+    "pre_auc": 0.708736,
     "eod_brier_skill": -0.000756,
-    "pre_brier_skill": 0.123331,
+    "pre_brier_skill": 0.132218,
     "cov90": 0.881633
    },
    {
     "year": 2019,
     "n": 241,
     "eod_auc": 0.49109,
-    "pre_auc": 0.635274,
+    "pre_auc": 0.638728,
     "eod_brier_skill": -0.004681,
-    "pre_brier_skill": 0.038758,
+    "pre_brier_skill": 0.041493,
     "cov90": 0.900415
    },
    {
     "year": 2020,
     "n": 250,
     "eod_auc": 0.510699,
-    "pre_auc": 0.731722,
+    "pre_auc": 0.731524,
     "eod_brier_skill": -0.01131,
-    "pre_brier_skill": 0.133445,
+    "pre_brier_skill": 0.138219,
     "cov90": 0.908
    },
    {
     "year": 2021,
     "n": 248,
     "eod_auc": 0.472036,
-    "pre_auc": 0.615514,
+    "pre_auc": 0.61581,
     "eod_brier_skill": -0.002026,
-    "pre_brier_skill": 0.046182,
+    "pre_brier_skill": 0.045494,
     "cov90": 0.903226
    },
    {
     "year": 2022,
     "n": 248,
     "eod_auc": 0.519608,
-    "pre_auc": 0.713482,
+    "pre_auc": 0.717709,
     "eod_brier_skill": 0.004856,
-    "pre_brier_skill": 0.145587,
+    "pre_brier_skill": 0.154236,
     "cov90": 0.887097
    },
    {
     "year": 2023,
     "n": 245,
     "eod_auc": 0.586504,
-    "pre_auc": 0.65746,
+    "pre_auc": 0.661177,
     "eod_brier_skill": 0.016368,
-    "pre_brier_skill": 0.074374,
+    "pre_brier_skill": 0.079069,
     "cov90": 0.889796
    },
    {
     "year": 2024,
     "n": 246,
     "eod_auc": 0.408041,
-    "pre_auc": 0.559393,
+    "pre_auc": 0.572339,
     "eod_brier_skill": -0.011358,
-    "pre_brier_skill": 0.005766,
+    "pre_brier_skill": 0.008655,
     "cov90": 0.878049
    },
    {
     "year": 2025,
     "n": 249,
     "eod_auc": 0.504774,
-    "pre_auc": 0.627452,
+    "pre_auc": 0.628097,
     "eod_brier_skill": 0.005474,
-    "pre_brier_skill": 0.045394,
+    "pre_brier_skill": 0.047094,
     "cov90": 0.911647
    },
    {
     "year": 2026,
     "n": 234,
     "eod_auc": 0.538363,
-    "pre_auc": 0.640446,
+    "pre_auc": 0.645524,
     "eod_brier_skill": 0.009417,
-    "pre_brier_skill": 0.056961,
+    "pre_brier_skill": 0.06352,
     "cov90": 0.880342
    }
   ],
@@ -799,9 +799,9 @@
     "eod_auc": 0.491404,
     "eod_brier_skill": 0.000101,
     "always_up": 0.553571,
-    "pre_hit": 0.649351,
-    "pre_auc": 0.682302,
-    "pre_brier_skill": 0.098767,
+    "pre_hit": 0.642045,
+    "pre_auc": 0.685161,
+    "pre_brier_skill": 0.102035,
     "qlike": 1.39772,
     "cov90": 0.905032,
     "cov68": 0.671266,
@@ -818,9 +818,9 @@
     "eod_auc": 0.519394,
     "eod_brier_skill": 0.009463,
     "always_up": 0.52717,
-    "pre_hit": 0.599351,
-    "pre_auc": 0.645881,
-    "pre_brier_skill": 0.071354,
+    "pre_hit": 0.60665,
+    "pre_auc": 0.649415,
+    "pre_brier_skill": 0.076191,
     "qlike": 1.411677,
     "cov90": 0.888889,
     "cov68": 0.666667,
@@ -875,8 +875,8 @@
    },
    {
     "model": "Overnight global cues",
-    "first": 0.344127,
-    "second": 0.325237
+    "first": 0.344369,
+    "second": 0.328804
    }
   ]
  },
@@ -892,7 +892,7 @@
    "engine_hit": 0.536308
   },
   "pre_open": {
-   "engine_auc": 0.663021,
+   "engine_auc": 0.665853,
    "engine_hit": 0.624341,
    "sp500_overnight_sign_hit": 0.595228,
    "sp500_overnight_auc": 0.626793
@@ -920,8 +920,8 @@
   "eod_brier_skill": 0.002363,
   "always_up": 0.540365,
   "pre_hit": 0.624341,
-  "pre_auc": 0.663021,
-  "pre_brier_skill": 0.082744,
+  "pre_auc": 0.665853,
+  "pre_brier_skill": 0.086811,
   "qlike": 1.404701,
   "cov90": 0.896957,
   "cov68": 0.668966,
@@ -929,14 +929,14 @@
  },
  "verdict": [
   "**No lookahead**: forecasts made before the cut date are bit-for-bit identical when all later data is deleted.",
-  "**Placebos clean**: on markets with nothing to predict, direction AUCs stay within 0.5 \u00b1 0.009 (no-skill band \u00b10.023) and gap-forecast correlation within \u00b10.04.",
-  "With the overnight cues shifted by a year, pre-open AUC falls from 0.663 to 0.492 and gap correlation from 0.60 to 0.00: the pre-open skill comes from the cues being on the right night, not from the machinery.",
-  "**Not a tuned peak**: of 76 alternative settings, 70% beat the defaults on after-close AUC, 50% on pre-open AUC and 53% on volatility loss. A cherry-picked configuration would sit near 0%.",
-  "**PBO**: eod_brier 0.27, pre_open_brier 0.32, volatility_qlike 0.39 \u2014 choosing among these settings on past data would not reliably pick a better one; the settings matter little, so there is little room for overfitting through them.",
-  "**Stability**: pre-open AUC 0.682 in the first half vs 0.646 in the second; after-close AUC 0.491 vs 0.519; 90% coverage 90.5% vs 88.9%.",
+  "**Placebos clean**: on markets with nothing to predict, direction AUCs stay within 0.5 \u00b1 0.011 (no-skill band \u00b10.023) and gap-forecast correlation within \u00b10.02.",
+  "With the overnight cues shifted by a year, pre-open AUC falls from 0.666 to 0.492 and gap correlation from 0.58 to 0.01: the pre-open skill comes from the cues being on the right night, not from the machinery.",
+  "**Not a tuned peak**: of 76 alternative settings, 70% beat the defaults on after-close AUC, 58% on pre-open AUC and 53% on volatility loss. A cherry-picked configuration would sit near 0%.",
+  "**PBO**: eod_brier 0.27, pre_open_brier 0.33, volatility_qlike 0.39 \u2014 choosing among these settings on past data would not reliably pick a better one; the settings matter little, so there is little room for overfitting through them.",
+  "**Stability**: pre-open AUC 0.685 in the first half vs 0.649 in the second; after-close AUC 0.491 vs 0.519; 90% coverage 90.5% vs 88.9%.",
   "**After-close direction has no real edge**: AUC 0.501 (no-skill band 0.5 \u00b1 0.023); hit rate 53.6% vs 54.0% for always saying 'up'. This was already the backtest's conclusion; the audit finds nothing better hiding in the settings.",
   "**Directional trading**: deflated Sharpe probability 4% (Sharpe 0.13/yr, 76 trials) \u2014 not distinguishable from luck.",
   "**Volatility**: engine QLIKE 1.405 vs EWMA 1.500 (p = 0.000) and GARCH alone 1.460 (p = 0.008)."
  ],
- "runtime_seconds": 291.753309
+ "runtime_seconds": 151.567422
 }
