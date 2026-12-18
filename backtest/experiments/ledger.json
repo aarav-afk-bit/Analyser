@@ -21,7 +21,7 @@
   {"pr": 27, "change": "Realized GARCH as a 4th blend candidate", "protocol": "dev/holdout", "metric": "engine sigma QLIKE", "dev_p": 1.0, "holdout_p": 0.65, "decision": "not adopted", "writeup": "realized-garch.md"},
   {"pr": 27, "change": "Realized GARCH replacing GJR-GARCH", "protocol": "dev/holdout", "metric": "engine sigma QLIKE", "dev_p": 1.0, "holdout_p": 0.48, "decision": "not adopted", "writeup": "realized-garch.md", "note": "worse on dev, p = 0.004"},
   {"pr": 28, "change": "EVT tail figures (GPD on the engine's errors)", "protocol": "dev/holdout", "metric": "lower 2.5% tick loss vs FHS 750", "dev_p": 0.11, "holdout_p": 0.37, "holdout_better": true, "decision": "adopted", "writeup": "evt-tail-risk.md", "note": "adopted on calibration: passes every coverage test, Gaussian fails"},
-  {"pr": 31, "change": "winsorised overnight cues, q = 0.005", "protocol": "dev/holdout", "metric": "gap MSE", "dev_p": 0.29, "holdout_p": null, "decision": "not chosen", "writeup": null, "note": "lost to q = 0.01 on dev"},
-  {"pr": 31, "change": "winsorised overnight cues, q = 0.01", "protocol": "dev/holdout", "metric": "gap MSE", "dev_p": 0.29, "holdout_p": 0.96, "holdout_better": false, "decision": "adopted as a guardrail", "writeup": null, "note": "gain is March 2020; neutral on holdout"}
+  {"pr": 31, "change": "winsorised overnight cues, q = 0.005", "protocol": "dev/holdout", "metric": "gap MSE", "dev_p": 0.29, "holdout_p": null, "decision": "not chosen", "writeup": "robust-gap.md", "note": "lost to q = 0.01 on dev"},
+  {"pr": 31, "change": "winsorised overnight cues, q = 0.01", "protocol": "dev/holdout", "metric": "gap MSE", "dev_p": 0.29, "holdout_p": 0.96, "holdout_better": false, "decision": "adopted as a guardrail", "writeup": "robust-gap.md", "note": "gain is March 2020; neutral on holdout"}
  ]
 }
