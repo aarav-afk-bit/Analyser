@@ -26,6 +26,7 @@ from nifty_engine.backtest import full_evaluation, wilson  # noqa: E402
 from nifty_engine.backtest_report import render_markdown  # noqa: E402
 from nifty_engine.data import (ASIA_OPEN_CUES, GLOBAL_SYMBOLS, MarketData, YahooProvider, _clean_series,  # noqa: E402
                                clean_ohlcv)
+from nifty_engine.data_quality import audit_market  # noqa: E402
 from nifty_engine.forecaster import MetaConfig, meta_combine, run_walk_forward  # noqa: E402
 from nifty_engine.models import ModelSuite, build_frame  # noqa: E402
 from nifty_engine.quant.monte_carlo import SessionSpec, simulate_sessions  # noqa: E402
@@ -119,6 +120,7 @@ def main():
                       + ", ".join(str(m) for m in missing) + ". The next bar's return spans the gap.")
     vol0 = int((md.nifty["Volume"] == 0).sum())
     issues.append(f"Yahoo index volume is unreliable ({vol0} zero-volume bars); no model uses volume.")
+    issues += [f"Data check: {q}" for q in audit_market(md, cal, lookback=len(md.nifty)) if q.severity == "warn"]
 
     F, _ = build_frame(md)
     eval_start = md.nifty.index[-1] - pd.Timedelta(days=int(args.eval_years * 365.25))
