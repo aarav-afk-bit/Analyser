@@ -21,6 +21,7 @@ export interface SessionForecast {
   expected_range_pts: number;
   histogram: { x: number; p: number }[];
   direction_call: string;
+  conviction?: { high: boolean; threshold: number; p_up: number; read: string; backtest?: any };
   p_up_session_only?: number;
   direction_call_session_only?: string;
   two_session_high?: Quantiles;

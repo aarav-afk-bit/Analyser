@@ -106,6 +106,14 @@ def render_markdown(ev: dict, meta: dict) -> str:
               f"always guessing the more common direction {_p(max(it['always_up_rate'], 1 - it['always_up_rate']))}; "
               f"AUC {_f(it['auc'], 3)}, Brier skill {_p(it['brier_skill'], 2)})"
               + (" — no usable intraday edge." if it['auc'] < 0.53 or it['brier_skill'] <= 0 else ".")]
+    cv = (ev.get("pre_open_same_session") or {}).get("conviction")
+    if cv and cv.get("all", {}).get("days"):
+        a, dv, ho = cv["all"], cv["dev"], cv["holdout"]
+        L += [f"- **High-conviction pre-open calls (P(up) ≥ {_p(cv['threshold'], 0)} or ≤ {_p(1 - cv['threshold'], 0)}): "
+              f"{_p(a['hit_rate'])}** close-vs-previous-close on {_p(a['share_of_days'])} of days "
+              f"(2016–21 {_p(dv['hit_rate'])}, 2021–26 {_p(ho['hit_rate'])}, 95% CI {_ci(ho['hit_ci95'])}). "
+              f"From the open to the close those days went the called way only {_p(a['open_to_close_hit_rate'])} "
+              "of the time: the hit rate is mostly the overnight gap."]
     g = ev.get("gap_model") or {}
     if g:
         L += [f"- **Opening gap:** direction right {_p(g['direction_hit_rate'])} of days (95% CI {_ci(g['hit_ci95'])}); "
@@ -129,6 +137,16 @@ def render_markdown(ev: dict, meta: dict) -> str:
               f"the discarded 'gap fully fills' variant was right {_p(po.get('gap_fill_variant_hit_rate'))} "
               f"(sign of its expected move vs the actual move; the first run scored it from probabilities and reported "
               f"49.7% — the small gap is how days with a zero expected move are counted).", ""]
+        if cv and cv.get("all", {}).get("days"):
+            L += [f"**High-conviction calls** (P(up) ≥ {_p(cv['threshold'], 0)} or ≤ {_p(1 - cv['threshold'], 0)}; "
+                  "threshold chosen on 2016–21 as the first to clear 75%, then checked once on 2021–26):", "",
+                  "| period | days | share of days | hit rate (close vs prev. close) | 95% CI | open → close hit rate |",
+                  "|---|---|---|---|---|---|"]
+            for nm, lbl in (("dev", "2016–21 (chosen here)"), ("holdout", "2021–26 (checked once)"), ("all", "all")):
+                x = cv[nm]
+                L.append(f"| {lbl} | {x['days']} | {_p(x['share_of_days'])} | {_p(x['hit_rate'])} | {_ci(x['hit_ci95'])} | "
+                         f"{_p(x['open_to_close_hit_rate'])} |")
+            L.append("")
         L += distribution_table("Close distribution", ev["pre_open_same_session"]["distribution"])
     L += ["## 3. Two sessions ahead", ""]
     L += direction_table("Cumulative: close of t+2 vs close of t", ev["eod_two_sessions_cumulative"]["direction"])
