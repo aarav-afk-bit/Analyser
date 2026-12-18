@@ -35,7 +35,7 @@ import pandas as pd
 
 from .config import CostModel, MarketConventions, RiskConfig
 from .data import CHAIN_COLUMNS, OptionChain
-from .quant import heston
+from .quant import heston, svi
 from .quant.black_scholes import bs_greeks, bs_price, implied_vol
 
 
@@ -101,7 +101,16 @@ def fit_smile(chain: OptionChain, spot: float, T: float, market: MarketConventio
 
 
 def smile_iv(chain: OptionChain, K, F: float, atm_iv: float, T: float):
-    """IV for strike(s) K: the chain's fitted smile when there is one, else the stylised default."""
+    """IV for strike(s) K without a quote: the chain's arbitrage-free SVI fit when there is one, else its
+    quadratic smile, else the stylised default.
+
+    SVI goes first because unquoted strikes are mostly beyond the quoted range, and there the quadratic
+    smile underfits: on held-out wing strikes of synthetic chains its error was 1.2–1.7 vol points
+    against SVI's 0.3–0.6 (backtest/overfitting/NEW_ENGINES_AUDIT.md, section 3)."""
+    fit = getattr(chain, "svi", None)
+    if fit:
+        k = np.log(np.asarray(K, dtype=float) / fit["forward"])
+        return np.clip(svi.implied_vol(k, fit["T"], fit["params"]), 0.03, 3.0)
     sm = chain.smile
     if sm:
         return model_iv(K, F, sm["atm_iv"], T, sm["skew"], sm["curvature"])
@@ -323,6 +332,13 @@ def chain_analytics(chain: OptionChain, spot: float, T: float, market: MarketCon
         out["smile_read"] = (f"Fitted smile on {sm['n_quotes']} out-of-the-money quotes (fit error "
                              f"{sm['rmse_vol_pts']:.2f} vol pts): IV {100 * sm['iv_down_1sd']:.1f}% one σ below the "
                              f"forward, {100 * sm['atm_iv']:.1f}% at the money, {100 * sm['iv_up_1sd']:.1f}% one σ above.")
+    if getattr(chain, "svi", None):
+        out["unquoted_strikes_priced_with"] = "svi"
+        out["smile_read"] = (out.get("smile_read", "") + " Strikes without a quote are priced on the arbitrage-free "
+                             f"SVI fit (error {chain.svi['rmse_vol_pts']:.2f} vol pts), which extrapolates into the "
+                             "wings better than the quadratic smile.").strip()
+    elif chain.smile:
+        out["unquoted_strikes_priced_with"] = "quadratic smile"
     return out
 
 

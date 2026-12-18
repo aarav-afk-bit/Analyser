@@ -44,7 +44,7 @@ from .quant.monte_carlo import (SessionSpec, calibrate_merton, histogram, simula
                                 simulate_sessions, standardise_pool, summarize, touch_probabilities)
 from .quant.volatility import garch_forecast, iv_rank, realized_vol_table, vol_cone
 from .options import strike_ladder
-from .risk_neutral import risk_neutral_view
+from .risk_neutral import fit_svi_chain, risk_neutral_view
 from .quant.monte_carlo import path_extremes
 from .quant import evt
 from .technical import candlestick_patterns, chart_frame, key_levels, technical_snapshot
@@ -513,7 +513,13 @@ def options_desk(wf, md: MarketData, ctx: dict, fc: dict, cfg: EngineConfig, cal
             # price everything on the parity forward, so a strategy's value at entry equals its quoted cost
             mkt = dataclasses.replace(mkt, dividend_yield=carry(chain, spot, T, mkt)[1])
         chain.smile = fit_smile(chain, spot, T, mkt)
-        if chain.smile is None:
+        try:
+            fit = fit_svi_chain(chain, spot, T, mkt)
+            if fit is not None and fit["butterfly"]["arbitrage_free"]:
+                chain.svi = fit
+        except Exception:                               # the quadratic smile remains the fallback
+            chain.svi = None
+        if chain.smile is None and chain.svi is None:
             notes.append("Too few usable out-of-the-money quotes to fit the smile; strikes without a quote are "
                          "priced with a typical NIFTY put skew.")
     info = chain_analytics(chain, spot, T, mkt)
