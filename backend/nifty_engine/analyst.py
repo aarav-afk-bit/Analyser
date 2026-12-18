@@ -35,7 +35,7 @@ from .backtest import direction_block
 from .config import EngineConfig
 from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, parse_option_chain_csv
 from .data_quality import audit_market
-from .forecaster import QNAMES, QS, live_forecast
+from .forecaster import LIVE_HISTORY, QNAMES, QS, live_forecast
 from .fundamental import constituent_analysis, index_valuation
 from .models import DIRECTION_MODELS, MODEL_LABELS
 from .options import (build_candidates, carry, chain_analytics, evaluate_strategy, fill_chain_iv, fit_smile, model_chain,
@@ -391,9 +391,13 @@ def tail_risk(wf, fc: dict, lot_size: int, window: int = 1500, min_resid: int = 
         f"Lower-tail index ξ = {lo['xi']:.2f} ± {lo['xi_se']:.2f}"
         + f" ({shape}). "
         + f"Expected shortfall of one futures lot on a 1-in-100 down day: ₹{out['es_down_rupees_per_futures_lot']:,.0f}.")
-    if len(e) < window:
-        out["read"] += (f" Fitted on {len(e)} errors; the backtest used {window}, so treat the far tail "
-                        "(0.5%) as approximate.")
+    if len(e) < 750:
+        out["read"] += (f" Fitted on only {len(e)} errors: in the 10-year backtest, fits on fewer than 750 errors "
+                        "breached the upside 1% level almost twice as often as they should "
+                        "(backtest/overfitting/NEW_ENGINES_AUDIT.md), so treat these figures as too narrow.")
+    elif len(e) < window:
+        out["read"] += (f" Fitted on {len(e)} errors (the backtest used {window}; every window from 750 up "
+                        "passed its coverage tests); the 0.5% figures rest on few points.")
     return out
 
 
@@ -914,7 +918,7 @@ def run_nifty_analysis(source: str = "yahoo", *, md: MarketData | None = None, n
                        spot: float | None = None, mode: str | None = None,
                        pe: float | None = None, pb: float | None = None, dy: float | None = None,
                        gsec: float | None = None, option_chain_csv: str | None = None, fetch_chain: bool = False,
-                       include_constituents: bool = False, history: int = 600, refit_every: int = 40,
+                       include_constituents: bool = False, history: int = LIVE_HISTORY, refit_every: int = 40,
                        mc_paths: int | None = None, seed: int = 7, progress=None) -> dict:
     """Run the full analysis. Returns {"report_text", "data", "error"}."""
     try:

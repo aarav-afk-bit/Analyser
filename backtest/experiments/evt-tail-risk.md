@@ -65,5 +65,8 @@ over-breached at 2.5% and 5% (Kupiec p = 0.04 and 0.01 over the full window) and
 dev and confirmed on holdout: it passes every coverage test in both halves, where the Gaussian
 alternative fails. The claim is calibration, not a significant loss improvement over FHS.
 
-The live analysis has fewer past errors than the backtest (about 500 with the default 600-session
-history). The report says so and flags the 0.5% figures as approximate.
+The live analysis has fewer past errors than the backtest. **Correction (overfitting audit, round 4):**
+with the then-default 600-session history it had 600, not "about 500", and the window × threshold grid in
+`backtest/overfitting/NEW_ENGINES_AUDIT.md` shows that every fit on 600 or fewer errors over-breaches the
+upside 1% level on the holdout half (21 against 12 expected, p = 0.02), while every window from 750 up
+passes all tests at every threshold. The live default is now 1,000 sessions (1,000 errors).

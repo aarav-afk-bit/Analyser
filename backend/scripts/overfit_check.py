@@ -577,7 +577,9 @@ def render_report(o: dict) -> str:
     w("- Several numerical constants inside the meta-layer (shrinkage strengths, clip limits) are not exposed as "
       "settings and were not varied here.")
     w("- The improvements merged in PRs #3–#5 were chosen after looking at this same 10-year window. Their own "
-      "write-ups report split-half results; their gains were larger in the first half of the window.")
+      "write-ups report split-half results; their gains were larger in the first half of the window. Later "
+      "changes (KOSPI cue, EVT tail risk) followed a dev/holdout protocol, but the holdout half has now been "
+      "consulted for about 16 candidate changes: see NEW_ENGINES_AUDIT.md for that ledger.")
     w("- Ten years contain few crises; a regime unlike anything in the window can break any of these models.")
     return "\n".join(L) + "\n"
 

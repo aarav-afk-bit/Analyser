@@ -392,7 +392,13 @@ def next_session_cues(md, origin_date: pd.Timestamp, next_date: pd.Timestamp) ->
     return vals
 
 
-def live_forecast(md, history: int = 600, refit_every: int = 40, seed: int = 0, n_markov: int = 5,
+# Sessions the live analysis walks forward over. 1,000 lets the conformal pool (pool_window = 750) and the
+# EVT tail fit see as many past errors as the backtest validated; at 600 both were truncated, and the EVT
+# upside 1% level over-breached (backtest/overfitting/NEW_ENGINES_AUDIT.md, section 2).
+LIVE_HISTORY = 1000
+
+
+def live_forecast(md, history: int = LIVE_HISTORY, refit_every: int = 40, seed: int = 0, n_markov: int = 5,
                   n_hmm: int = 3, next_date=None, use_cues: bool = False, meta_cfg: MetaConfig | None = None,
                   progress=None) -> WalkForwardResult:
     """Walk forward over the last `history` sessions, then forecast from the latest close."""
