@@ -8,10 +8,10 @@ Overfitting would show up as: forecasts that use information they could not have
 
 - **No lookahead**: forecasts made before the cut date are bit-for-bit identical when all later data is deleted.
 - **Placebos clean**: on markets with nothing to predict, direction AUCs stay within 0.5 ± 0.011 (no-skill band ±0.023) and gap-forecast correlation within ±0.02.
-- With the overnight cues shifted by a year, pre-open AUC falls from 0.666 to 0.492 and gap correlation from 0.58 to 0.01: the pre-open skill comes from the cues being on the right night, not from the machinery.
-- **Not a tuned peak**: of 76 alternative settings, 70% beat the defaults on after-close AUC, 58% on pre-open AUC and 53% on volatility loss. A cherry-picked configuration would sit near 0%.
-- **PBO**: eod_brier 0.27, pre_open_brier 0.33, volatility_qlike 0.39 — choosing among these settings on past data would not reliably pick a better one; the settings matter little, so there is little room for overfitting through them.
-- **Stability**: pre-open AUC 0.685 in the first half vs 0.649 in the second; after-close AUC 0.491 vs 0.519; 90% coverage 90.5% vs 88.9%.
+- With the overnight cues shifted by a year, pre-open AUC falls from 0.668 to 0.494 and gap correlation from 0.63 to 0.02: the pre-open skill comes from the cues being on the right night, not from the machinery.
+- **Not a tuned peak**: of 76 alternative settings, 70% beat the defaults on after-close AUC, 62% on pre-open AUC and 53% on volatility loss. A cherry-picked configuration would sit near 0%.
+- **PBO**: eod_brier 0.27, pre_open_brier 0.39, volatility_qlike 0.39 — choosing among these settings on past data would not reliably pick a better one; the settings matter little, so there is little room for overfitting through them.
+- **Stability**: pre-open AUC 0.687 in the first half vs 0.650 in the second; after-close AUC 0.491 vs 0.519; 90% coverage 90.5% vs 88.9%.
 - **After-close direction has no real edge**: AUC 0.501 (no-skill band 0.5 ± 0.023); hit rate 53.6% vs 54.0% for always saying 'up'. This was already the backtest's conclusion; the audit finds nothing better hiding in the settings.
 - **Directional trading**: deflated Sharpe probability 4% (Sharpe 0.13/yr, 76 trials) — not distinguishable from luck.
 - **Volatility**: engine QLIKE 1.405 vs EWMA 1.500 (p = 0.000) and GARCH alone 1.460 (p = 0.008).
@@ -38,21 +38,21 @@ No-skill band for AUC over 2465 sessions: 0.5 ± 0.023 (2 s.e.).
 
 | run | after-close AUC | after-close Brier skill | pre-open AUC | pre-open Brier skill | gap-forecast corr. | 90% band coverage |
 |---|---|---|---|---|---|---|
-| **real data** | 0.501 | 0.2% | 0.666 | 8.7% | 0.58 | 89.7% |
-| null market 1 | 0.504 | 0.1% | 0.498 | -0.0% | 0.01 | 90.2% |
-| null market 2 | 0.509 | 0.3% | 0.503 | 0.3% | 0.01 | 89.7% |
-| null market 3 | 0.497 | 0.2% | 0.489 | -0.1% | 0.02 | 89.3% |
-| real NIFTY, cues shifted a year | 0.501 | 0.2% | 0.492 | -0.1% | 0.01 | 89.7% |
+| **real data** | 0.501 | 0.2% | 0.668 | 9.0% | 0.63 | 89.7% |
+| null market 1 | 0.504 | 0.1% | 0.496 | -0.1% | 0.02 | 90.2% |
+| null market 2 | 0.509 | 0.3% | 0.501 | 0.2% | 0.00 | 89.7% |
+| null market 3 | 0.497 | 0.2% | 0.489 | -0.0% | 0.02 | 89.3% |
+| real NIFTY, cues shifted a year | 0.501 | 0.2% | 0.494 | -0.1% | 0.02 | 89.7% |
 
 Model-by-model information coefficients (correlation of the forecast with the next standardised return):
 
 | run | Markov chain (5-state) | Hidden Markov regimes (3-state) | GJR-GARCH-t drift | Kalman trend filter | AR(p) autoregression | Ridge logistic classifier | Technical composite (calibrated) | Mean reversion (calibrated) | Overnight global cues |
 |---|---|---|---|---|---|---|---|---|---|
-| real | 0.057 | -0.026 | -0.025 | -0.015 | 0.037 | 0.019 | -0.068 | -0.076 | 0.336 |
-| null1 | -0.024 | -0.005 | 0.023 | -0.031 | -0.027 | 0.015 | -0.011 | -0.014 | 0.012 |
-| null2 | -0.016 | 0.000 | -0.021 | -0.009 | -0.010 | 0.019 | -0.036 | -0.043 | -0.018 |
-| null3 | -0.011 | -0.022 | -0.006 | 0.020 | -0.015 | -0.039 | -0.012 | -0.020 | -0.017 |
-| shifted | 0.057 | -0.026 | -0.025 | -0.015 | 0.037 | 0.019 | -0.068 | -0.076 | 0.000 |
+| real | 0.057 | -0.026 | -0.025 | -0.015 | 0.037 | 0.019 | -0.068 | -0.076 | 0.350 |
+| null1 | -0.024 | -0.005 | 0.023 | -0.031 | -0.027 | 0.015 | -0.011 | -0.014 | 0.013 |
+| null2 | -0.016 | 0.000 | -0.021 | -0.009 | -0.010 | 0.019 | -0.036 | -0.043 | -0.020 |
+| null3 | -0.011 | -0.022 | -0.006 | 0.020 | -0.015 | -0.039 | -0.012 | -0.020 | -0.018 |
+| shifted | 0.057 | -0.026 | -0.025 | -0.015 | 0.037 | 0.019 | -0.068 | -0.076 | 0.006 |
 
 One-standard-error band for an IC over 2465 sessions: ±0.020.
 
@@ -70,8 +70,8 @@ In-sample: after each refit, the freshly fitted models scored on every 10th row 
 | Ridge logistic classifier | 0.086 | 0.019 | 1.0 | 0.037 |
 | Technical composite (calibrated) | 0.039 | -0.068 | -3.4 | 0.001 |
 | Mean reversion (calibrated) | 0.031 | -0.076 | -3.8 | 0.002 |
-| Overnight global cues | 0.359 | 0.336 | 16.7 | — |
-| Opening-gap model (corr. with actual gap) | 0.655 | 0.584 | — | — |
+| Overnight global cues | 0.363 | 0.350 | 17.4 | — |
+| Opening-gap model (corr. with actual gap) | 0.663 | 0.628 | — | — |
 
 Logistic classifier AUC: 0.553 in-sample vs 0.532 out-of-sample.
 Volatility (QLIKE, lower is better): HAR 1.370 in-sample vs 1.426 out-of-sample; GJR-GARCH 1.387 vs 1.460.
@@ -82,46 +82,46 @@ The meta-layer weights each direction model by its *trailing out-of-sample* IC a
 
 If the shipped settings were tuned to this history, they would sit on a sharp peak: small changes would lose most of the skill, and the defaults would beat nearly every alternative.
 
-**Noise floor**: the HMM's random initialisation (5 seeds) moves the metrics by (s.d.) eod_auc 0.0005, eod_brier_skill 0.0002, pre_auc 0.0004, pre_brier_skill 0.0004, qlike 0.0000, cov90 0.0004. Differences smaller than about twice this are noise.
+**Noise floor**: the HMM's random initialisation (5 seeds) moves the metrics by (s.d.) eod_auc 0.0005, eod_brier_skill 0.0002, pre_auc 0.0004, pre_brier_skill 0.0005, qlike 0.0000, cov90 0.0004. Differences smaller than about twice this are noise.
 
 | setting | after-close AUC | after-close Brier skill | pre-open AUC | pre-open Brier skill | QLIKE | 90% coverage |
 |---|---|---|---|---|---|---|
-| **shipped defaults** | 0.501 | 0.24% | 0.666 | 8.68% | 1.405 | 89.7% |
-| refit10 | 0.500 | 0.22% | 0.666 | 8.71% | 1.404 | 89.7% |
-| refit40 | 0.500 | 0.21% | 0.666 | 8.66% | 1.405 | 89.8% |
-| markov3 | 0.501 | 0.22% | 0.664 | 8.51% | 1.405 | 89.7% |
-| markov7 | 0.501 | 0.22% | 0.666 | 8.65% | 1.405 | 89.8% |
-| hmm2 | 0.501 | 0.23% | 0.666 | 8.69% | 1.405 | 89.7% |
-| hmm4 | 0.504 | 0.28% | 0.667 | 8.77% | 1.405 | 89.8% |
-| logit5 | 0.501 | 0.23% | 0.666 | 8.66% | 1.405 | 89.7% |
-| logit80 | 0.501 | 0.22% | 0.666 | 8.68% | 1.405 | 89.8% |
-| ic_window=125 | 0.510 | 0.34% | 0.668 | 8.89% | 1.405 | 89.8% |
-| ic_window=500 | 0.503 | 0.15% | 0.666 | 8.67% | 1.405 | 89.9% |
-| ic_window=1000 | 0.509 | 0.26% | 0.667 | 8.74% | 1.405 | 89.9% |
-| calib_window=250 | 0.509 | 0.21% | 0.659 | 7.94% | 1.403 | 90.0% |
-| calib_window=1000 | 0.502 | 0.21% | 0.668 | 8.82% | 1.402 | 89.9% |
-| calib_window=1500 | 0.500 | 0.21% | 0.668 | 8.88% | 1.400 | 90.0% |
-| pool_window=250 | 0.524 | 0.42% | 0.666 | 8.61% | 1.405 | 89.5% |
-| pool_window=500 | 0.497 | 0.12% | 0.665 | 8.57% | 1.405 | 89.7% |
-| pool_window=1000 | 0.510 | 0.31% | 0.666 | 8.71% | 1.405 | 89.8% |
-| pool_window=1500 | 0.495 | 0.19% | 0.666 | 8.69% | 1.405 | 90.0% |
-| min_history=60 | 0.500 | 0.23% | 0.666 | 8.67% | 1.405 | 89.7% |
-| min_history=250 | 0.501 | 0.24% | 0.666 | 8.70% | 1.405 | 89.7% |
-| max_abs_z=0.15 | 0.502 | 0.25% | 0.666 | 8.68% | 1.405 | 89.8% |
-| max_abs_z=0.25 | 0.501 | 0.26% | 0.666 | 8.68% | 1.405 | 89.7% |
-| max_abs_z=0.5 | 0.501 | 0.22% | 0.666 | 8.68% | 1.405 | 89.7% |
-| max_abs_z=0.75 | 0.501 | 0.22% | 0.666 | 8.68% | 1.405 | 89.7% |
-| vol_window=60 | 0.501 | 0.24% | 0.666 | 8.68% | 1.404 | 89.8% |
-| vol_window=125 | 0.501 | 0.23% | 0.666 | 8.68% | 1.404 | 89.8% |
-| vol_window=500 | 0.501 | 0.24% | 0.666 | 8.68% | 1.405 | 89.7% |
-| vol_window=1000 | 0.501 | 0.24% | 0.666 | 8.68% | 1.405 | 89.7% |
-| break_window=500 | 0.500 | 0.22% | 0.666 | 8.67% | 1.406 | 89.6% |
-| break_window=1000 | 0.501 | 0.24% | 0.666 | 8.68% | 1.405 | 89.7% |
-| break_window=2500 | 0.500 | 0.23% | 0.666 | 8.68% | 1.404 | 89.9% |
-| break_shrink=5.0 | 0.501 | 0.24% | 0.666 | 8.68% | 1.405 | 89.9% |
-| break_shrink=15.0 | 0.501 | 0.24% | 0.666 | 8.67% | 1.404 | 89.7% |
-| break_shrink=60.0 | 0.500 | 0.23% | 0.666 | 8.67% | 1.405 | 89.7% |
-| break_shrink=120.0 | 0.500 | 0.22% | 0.666 | 8.67% | 1.407 | 89.7% |
+| **shipped defaults** | 0.501 | 0.24% | 0.668 | 8.99% | 1.405 | 89.7% |
+| refit10 | 0.500 | 0.22% | 0.668 | 9.02% | 1.404 | 89.7% |
+| refit40 | 0.500 | 0.21% | 0.667 | 8.98% | 1.405 | 89.8% |
+| markov3 | 0.501 | 0.22% | 0.666 | 8.81% | 1.405 | 89.7% |
+| markov7 | 0.501 | 0.22% | 0.668 | 8.98% | 1.405 | 89.8% |
+| hmm2 | 0.501 | 0.23% | 0.668 | 8.99% | 1.405 | 89.7% |
+| hmm4 | 0.504 | 0.28% | 0.669 | 9.10% | 1.405 | 89.8% |
+| logit5 | 0.501 | 0.23% | 0.668 | 8.99% | 1.405 | 89.7% |
+| logit80 | 0.501 | 0.22% | 0.668 | 8.98% | 1.405 | 89.8% |
+| ic_window=125 | 0.510 | 0.34% | 0.669 | 9.19% | 1.405 | 89.8% |
+| ic_window=500 | 0.503 | 0.15% | 0.668 | 8.95% | 1.405 | 89.9% |
+| ic_window=1000 | 0.509 | 0.26% | 0.669 | 9.10% | 1.405 | 89.9% |
+| calib_window=250 | 0.509 | 0.21% | 0.661 | 8.33% | 1.403 | 90.0% |
+| calib_window=1000 | 0.502 | 0.21% | 0.669 | 9.10% | 1.402 | 89.9% |
+| calib_window=1500 | 0.500 | 0.21% | 0.668 | 9.03% | 1.400 | 90.0% |
+| pool_window=250 | 0.524 | 0.42% | 0.668 | 9.03% | 1.405 | 89.5% |
+| pool_window=500 | 0.497 | 0.12% | 0.666 | 8.89% | 1.405 | 89.7% |
+| pool_window=1000 | 0.510 | 0.31% | 0.669 | 9.11% | 1.405 | 89.8% |
+| pool_window=1500 | 0.495 | 0.19% | 0.668 | 9.02% | 1.405 | 90.0% |
+| min_history=60 | 0.500 | 0.23% | 0.668 | 8.99% | 1.405 | 89.7% |
+| min_history=250 | 0.501 | 0.24% | 0.668 | 9.00% | 1.405 | 89.7% |
+| max_abs_z=0.15 | 0.502 | 0.25% | 0.668 | 8.99% | 1.405 | 89.8% |
+| max_abs_z=0.25 | 0.501 | 0.26% | 0.668 | 8.99% | 1.405 | 89.7% |
+| max_abs_z=0.5 | 0.501 | 0.22% | 0.668 | 8.99% | 1.405 | 89.7% |
+| max_abs_z=0.75 | 0.501 | 0.22% | 0.668 | 8.99% | 1.405 | 89.7% |
+| vol_window=60 | 0.501 | 0.24% | 0.668 | 8.99% | 1.404 | 89.8% |
+| vol_window=125 | 0.501 | 0.23% | 0.668 | 8.99% | 1.404 | 89.8% |
+| vol_window=500 | 0.501 | 0.24% | 0.668 | 8.98% | 1.405 | 89.7% |
+| vol_window=1000 | 0.501 | 0.24% | 0.668 | 8.98% | 1.405 | 89.7% |
+| break_window=500 | 0.500 | 0.22% | 0.668 | 8.99% | 1.406 | 89.6% |
+| break_window=1000 | 0.501 | 0.24% | 0.668 | 8.99% | 1.405 | 89.7% |
+| break_window=2500 | 0.500 | 0.23% | 0.668 | 8.98% | 1.404 | 89.9% |
+| break_shrink=5.0 | 0.501 | 0.24% | 0.668 | 8.98% | 1.405 | 89.9% |
+| break_shrink=15.0 | 0.501 | 0.24% | 0.668 | 8.98% | 1.404 | 89.7% |
+| break_shrink=60.0 | 0.500 | 0.23% | 0.668 | 8.99% | 1.405 | 89.7% |
+| break_shrink=120.0 | 0.500 | 0.22% | 0.668 | 8.99% | 1.407 | 89.7% |
 
 Across all 76 configurations (the defaults, 8 model settings, the one-at-a-time changes above and random combinations), the share that beat the defaults on each metric:
 
@@ -129,8 +129,8 @@ Across all 76 configurations (the defaults, 8 model settings, the one-at-a-time 
 |---|---|---|
 | eod_auc | 0.4953 – 0.5347 | 70% |
 | eod_brier_skill | 0.0011 – 0.0064 | 51% |
-| pre_auc | 0.6569 – 0.6696 | 58% |
-| pre_brier_skill | 0.0780 – 0.0899 | 49% |
+| pre_auc | 0.6602 – 0.6712 | 62% |
+| pre_brier_skill | 0.0822 – 0.0931 | 57% |
 | qlike | 1.3995 – 1.4104 | 53% |
 | cov90 | 0.8921 – 0.9014 | 59% |
 
@@ -141,28 +141,28 @@ Combinatorially symmetric cross-validation (Bailey, Borwein, López de Prado & Z
 | target | configurations | PBO | median logit | IS→OOS slope |
 |---|---|---|---|---|
 | eod_brier | 76 | 0.27 | 1.50 | -0.91 |
-| pre_open_brier | 76 | 0.33 | 0.79 | -0.99 |
+| pre_open_brier | 76 | 0.39 | 0.45 | -0.98 |
 | volatility_qlike | 76 | 0.39 | 1.19 | -1.01 |
 
 ## 6. Stability over time
 
 | period | after-close AUC | after-close Brier skill | pre-open AUC | pre-open Brier skill | QLIKE | 90% coverage |
 |---|---|---|---|---|---|---|
-| first half (2016-12-16 → 2021-12-16) | 0.491 | 0.0% | 0.685 | 10.2% | 1.398 | 90.5% |
-| second half (2021-12-17 → 2026-12-16) | 0.519 | 0.9% | 0.649 | 7.6% | 1.412 | 88.9% |
+| first half (2016-12-16 → 2021-12-16) | 0.491 | 0.0% | 0.687 | 10.6% | 1.398 | 90.5% |
+| second half (2021-12-17 → 2026-12-16) | 0.519 | 0.9% | 0.650 | 7.9% | 1.412 | 88.9% |
 
 | year | sessions | after-close AUC | after-close Brier skill | pre-open AUC | pre-open Brier skill | 90% coverage |
 |---|---|---|---|---|---|---|
-| 2017 | 248 | 0.465 | 3.5% | 0.737 | 17.6% | 92.7% |
-| 2018 | 245 | 0.492 | -0.1% | 0.709 | 13.2% | 88.2% |
-| 2019 | 241 | 0.491 | -0.5% | 0.639 | 4.1% | 90.0% |
-| 2020 | 250 | 0.511 | -1.1% | 0.732 | 13.8% | 90.8% |
-| 2021 | 248 | 0.472 | -0.2% | 0.616 | 4.5% | 90.3% |
-| 2022 | 248 | 0.520 | 0.5% | 0.718 | 15.4% | 88.7% |
-| 2023 | 245 | 0.587 | 1.6% | 0.661 | 7.9% | 89.0% |
-| 2024 | 246 | 0.408 | -1.1% | 0.572 | 0.9% | 87.8% |
-| 2025 | 249 | 0.505 | 0.5% | 0.628 | 4.7% | 91.2% |
-| 2026 | 234 | 0.538 | 0.9% | 0.646 | 6.4% | 88.0% |
+| 2017 | 248 | 0.465 | 3.5% | 0.737 | 17.7% | 92.7% |
+| 2018 | 245 | 0.492 | -0.1% | 0.710 | 13.3% | 88.2% |
+| 2019 | 241 | 0.491 | -0.5% | 0.640 | 4.4% | 90.0% |
+| 2020 | 250 | 0.511 | -1.1% | 0.735 | 16.4% | 90.8% |
+| 2021 | 248 | 0.472 | -0.2% | 0.612 | 3.6% | 90.3% |
+| 2022 | 248 | 0.520 | 0.5% | 0.718 | 16.0% | 88.7% |
+| 2023 | 245 | 0.587 | 1.6% | 0.659 | 8.0% | 89.0% |
+| 2024 | 246 | 0.408 | -1.1% | 0.589 | 1.8% | 87.8% |
+| 2025 | 249 | 0.505 | 0.5% | 0.617 | 4.2% | 91.2% |
+| 2026 | 234 | 0.538 | 0.9% | 0.645 | 6.4% | 88.0% |
 
 Model ICs in each half of the test window:
 
@@ -176,7 +176,7 @@ Model ICs in each half of the test window:
 | Ridge logistic classifier | 0.025 | 0.016 |
 | Technical composite (calibrated) | -0.097 | -0.035 |
 | Mean reversion (calibrated) | -0.105 | -0.042 |
-| Overnight global cues | 0.344 | 0.329 |
+| Overnight global cues | 0.372 | 0.329 |
 
 ## 7. Does the complexity pay? One-line baselines
 
@@ -184,7 +184,7 @@ Model ICs in each half of the test window:
 |---|---|---|
 | after-close direction (AUC) | 0.501 | equal-weight average of the 8 models 0.529; best single model (AR(p) autoregression) 0.538 — picked with hindsight |
 | after-close direction (hit rate) | 53.6% | always say 'up' 54.0% |
-| pre-open direction (AUC) | 0.666 | S&P 500 overnight move alone 0.627 |
+| pre-open direction (AUC) | 0.668 | S&P 500 overnight move alone 0.627 |
 | pre-open direction (hit rate) | 62.4% | sign of the S&P 500 overnight move 59.5% |
 | next-day volatility (QLIKE, lower better) | 1.405 | RiskMetrics EWMA(0.94) 1.500 (difference p = 0.000); GJR-GARCH alone 1.460 (p = 0.008) |
 

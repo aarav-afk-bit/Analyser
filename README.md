@@ -50,15 +50,15 @@ overfitting and leakage audit (lookahead test, placebo markets, sensitivity grid
 
 | What | Result | Baseline | Verdict |
 |---|---|---|---|
-| Next-day direction, forecast after the close | 53.6% hit rate, AUC 0.503 | 54.0% for always saying "up" | **No edge** |
-| Same-day direction, forecast before the open (with US markets, USD/INR, Brent) | 58.7%, AUC 0.609 | 54.0% | Real, but most of it is the overnight gap |
-| …the tradeable part, open → close | 52.1%, AUC 0.490 | 52.5% for always saying "down" | **No edge** |
-| Opening-gap direction | 73.9% | – | Useful for pre-open positioning |
-| Close ranges (50 / 80 / 90%) | contained the close 48.7 / 79.3 / 89.9% of the time | target 50 / 80 / 90% | **Well calibrated** |
-| Volatility forecast (QLIKE, lower is better) | 1.431 calibrated blend | 1.491 India VIX, 1.461 GARCH, 1.460 HAR | Best QLIKE, though India VIX alone explains more of the day-to-day variation (R² 0.22 vs 0.18) |
+| Next-day direction, forecast after the close | 53.6% hit rate, AUC 0.501 | 54.0% for always saying "up" | **No edge** |
+| Same-day direction, forecast before the open (US markets, USD/INR, Brent, Nikkei, Hang Seng, KOSPI opens) | 62.4%, AUC 0.668 | 54.0% | Real, but most of it is the overnight gap |
+| …the tradeable part, open → close | 53.2%, AUC 0.522 | 52.5% for always saying "down" | **Barely any edge** |
+| Opening-gap direction | 77.0% (forecast vs actual gap correlation 0.63) | – | Useful for pre-open positioning |
+| Close ranges (50 / 80 / 90%) | contained the close 48.2 / 79.5 / 89.7% of the time | target 50 / 80 / 90% | **Well calibrated** |
+| Volatility forecast (QLIKE, lower is better) | 1.405 calibrated blend | 1.491 India VIX, 1.460 GARCH, 1.426 HAR-RV-IV | Best QLIKE and the most day-to-day variation explained (R² 0.230 vs 0.215 for India VIX) |
 | Intraday high / low (80% band) | high 85.8%, low 81.2%, high−low range 67.3% | target 80% | The high band is too wide and the range band too narrow; treat them with care |
-| Long/short NIFTY on the direction call (after costs) | CAGR 3.9%, Sharpe 0.32 | buy and hold: CAGR 12.5%, Sharpe 0.72 | **Do not trade direction off this** |
-| Always selling a 1-day ATM straddle at VIX (model-priced) | −3.6 pts/trade, 65% win rate | – | The losing days are large |
+| Long/short NIFTY on the direction call (after costs) | CAGR 1.5%, Sharpe 0.13 | buy and hold: CAGR 12.5%, Sharpe 0.72 | **Do not trade direction off this** |
+| Always selling a 1-day ATM straddle at VIX (model-priced) | −3.7 pts/trade, 65% win rate | engine's vol signal: +2.0 pts/trade | The losing days are large; most of the signal's gain is from 97 long-straddle days, a small sample |
 
 **What this means.** The engine does not predict tomorrow's direction better than a coin weighted toward "up".
 Its dependable output is the **size of the move**: calibrated ranges, a volatility forecast that beats India VIX
