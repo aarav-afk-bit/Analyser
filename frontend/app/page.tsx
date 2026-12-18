@@ -206,6 +206,9 @@ export default function Home() {
                 <Stat label="Dividend Yield" value={fracPct(d.fundamentals?.dividend_yield)} />
                 <Stat label="Debt/Equity" value={fmt(d.fundamentals?.debt_to_equity)} />
                 <Stat label="Analyst Rating" value={d.fundamentals?.analyst_rating} tone="amber" />
+                {d.fundamentals_source?.note && (
+                  <p className="text-xs text-amber mt-3">{d.fundamentals_source.note}</p>
+                )}
               </Panel>
 
               <Panel title="Macro Risk Indicators" eyebrow="Environment">
