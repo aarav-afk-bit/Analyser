@@ -209,9 +209,24 @@ class FittedModels:
     rgarch: RealizedGarch | None = None
 
 
+def clip_cues(gc: dict, x) -> np.ndarray:
+    """Overnight cue vector ready for the cue/gap regressions: NaN → 0, then the fit window's winsorising
+    bounds when the suite was fitted with cue_clip > 0."""
+    x = np.asarray(x, dtype=float)
+    x = np.where(np.isfinite(x), x, 0.0)
+    if "clip_lo" in gc:
+        x = np.clip(x, gc["clip_lo"], gc["clip_hi"])
+    return x
+
+
 class ModelSuite:
-    def __init__(self, n_markov: int = 5, n_hmm: int = 3, seed: int = 0, har_leverage: bool = False):
+    def __init__(self, n_markov: int = 5, n_hmm: int = 3, seed: int = 0, har_leverage: bool = False,
+                 cue_clip: float = 0.01):
         self.n_markov = n_markov
+        # winsorise each overnight cue at its (cue_clip, 1 − cue_clip) quantiles of the fit window, in fitting
+        # and prediction; 0 = off. Keeps a crash-night S&P move from producing a ±10% gap forecast
+        # (backtest/experiments/robust-gap.md).
+        self.cue_clip = cue_clip
         self.har_leverage = har_leverage
         self.n_hmm = n_hmm
         self.seed = seed
@@ -284,6 +299,10 @@ class ModelSuite:
             wg = slice(max(1, end - 1500), end + 1)
             Xg = F[gcols].to_numpy()[wg]
             Xg = np.where(np.isfinite(Xg), Xg, 0.0)
+            if self.cue_clip > 0:
+                lo_c, hi_c = np.quantile(Xg, self.cue_clip, axis=0), np.quantile(Xg, 1 - self.cue_clip, axis=0)
+                Xg = np.clip(Xg, lo_c, hi_c)
+                global_cues.update({"clip_lo": lo_c, "clip_hi": hi_c})
             cz, ct, csd, _ = ridge_ols(Xg / 0.01, z[wg], lam=5.0)
             gz, gt, gsd, _ = ridge_ols(Xg / 0.01, (F["gap"] / F["sig_g"]).to_numpy()[wg], lam=5.0)
             global_cues.update({"coef": cz, "t": ct, "resid_sd": csd})
@@ -457,8 +476,7 @@ class ModelSuite:
 
         # pre-open models for the session after t use cues observed before that open
         if fm.global_cues.get("cols") and t + 1 < len(F):
-            xg = F[fm.global_cues["cols"]].to_numpy()[t + 1]
-            xg = np.where(np.isfinite(xg), xg, 0.0) / 0.01
+            xg = clip_cues(fm.global_cues, F[fm.global_cues["cols"]].to_numpy()[t + 1]) / 0.01
             out["global_cues"] = float(fm.global_cues["coef"][0] + fm.global_cues["coef"][1:] @ xg)
             out["gap"] = float(fm.gap["coef"][0] + fm.gap["coef"][1:] @ xg)
         else:
