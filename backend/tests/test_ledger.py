@@ -63,3 +63,41 @@ def test_script_end_to_end_on_synthetic(tmp_path):
     rows = read_ledger(tmp_path / "forecasts.jsonl")
     assert len(rows) == 1 and 0 < rows[0]["p_up"] < 1
     assert (tmp_path / "LEDGER.md").exists() and json.loads((tmp_path / "summary.json").read_text())["entries"] == 1
+
+
+# ── live record vs the backtest ─────────────────────────────────────────────
+
+import json as _json
+from pathlib import Path as _Path
+
+import numpy as _np
+
+from nifty_engine.ledger import BACKTEST_REFERENCE, MIN_SESSIONS, vs_backtest
+
+
+def _fake(n, hit_p, in90_p, z_scale, seed=0, mode="eod"):
+    rng = _np.random.default_rng(seed)
+    return [{"status": "scored", "mode": mode, "hit": bool(rng.random() < hit_p), "in_90": bool(rng.random() < in90_p),
+             "in_68": bool(rng.random() < 0.669), "z": float(rng.normal() * z_scale)} for _ in range(n)]
+
+
+def test_reference_matches_the_audit_summary():
+    d = _json.loads((_Path(__file__).resolve().parents[2] / "backtest/overfitting/overfitting_summary.json").read_text())
+    m, R = d["default_metrics"], BACKTEST_REFERENCE
+    assert abs(R["eod"]["hit"] - m["eod_hit"]) < 0.002 and abs(R["pre_open"]["hit"] - m["pre_hit"]) < 0.002
+    assert abs(R["eod"]["cov90"] - m["cov90"]) < 0.002 and abs(R["eod"]["cov68"] - m["cov68"]) < 0.002
+
+
+def test_too_few_sessions_says_nothing():
+    r = vs_backtest(_fake(MIN_SESSIONS - 1, 0.54, 0.9, 1.0))["eod"]
+    assert "too few" in r["verdict"] and "hit" not in r
+
+
+def test_a_record_like_the_backtest_is_consistent():
+    r = vs_backtest(_fake(400, 0.536, 0.897, 1.014, seed=3))["eod"]
+    assert r["departs_on"] == [] and r["verdict"].startswith("consistent")
+
+
+def test_overconfident_bands_are_flagged():
+    r = vs_backtest(_fake(400, 0.536, 0.75, 1.6, seed=4))["eod"]
+    assert "cov90" in r["departs_on"] and "sigma_ratio" in r["departs_on"]

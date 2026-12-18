@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nifty_engine.analyst import run_nifty_analysis  # noqa: E402
 from nifty_engine.data import load_market  # noqa: E402
-from nifty_engine.ledger import append_entry, read_ledger, record_entry, render_markdown, score, summarise  # noqa: E402
+from nifty_engine.ledger import (append_entry, read_ledger, record_entry, render_markdown, score, summarise,
+                                 vs_backtest)  # noqa: E402
 from nifty_engine.utils import ist_now, to_jsonable  # noqa: E402
 
 
@@ -50,6 +51,7 @@ def main(argv=None) -> int:
               f"P(up) {entry['p_up']:.3f}, median {entry['median']:,.1f}")
     scored = score(read_ledger(path), md.nifty["Close"])
     summ = summarise(scored)
+    summ["vs_backtest"] = vs_backtest(scored)
     args.ledger_dir.mkdir(parents=True, exist_ok=True)
     (args.ledger_dir / "LEDGER.md").write_text(render_markdown(summ, scored))
     (args.ledger_dir / "summary.json").write_text(json.dumps(to_jsonable(summ), indent=1))
