@@ -58,6 +58,7 @@ def fit_svi_chain(chain: OptionChain, spot: float, T: float, market: MarketConve
     if fit is None:
         return None
     fit["forward"] = F
+    fit["T"] = T
     fit["k_range"] = [float(k.min()), float(k.max())]
     return fit
 
@@ -134,7 +135,7 @@ def compare(fit: dict, spot: float, T: float, S_exp: np.ndarray, n_points: int =
 
 def risk_neutral_view(chain: OptionChain, spot: float, T: float, market: MarketConventions,
                       S_exp: np.ndarray) -> dict | None:
-    fit = fit_svi_chain(chain, spot, T, market)
+    fit = getattr(chain, "svi", None) or fit_svi_chain(chain, spot, T, market)
     if fit is None:
         return None
     return compare(fit, spot, T, S_exp)
