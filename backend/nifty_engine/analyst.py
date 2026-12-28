@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from .backtest import direction_block
+from .backtest import CONVICTION_THRESHOLD, direction_block
 from .config import EngineConfig
 from .data import MarketData, OptionChain, fetch_nse_option_chain, load_market, parse_option_chain_csv
 from .data_quality import audit_market
@@ -183,6 +183,31 @@ def _session_block(label: str, date: dt.date, method: str, ref: float, quant: di
     }
 
 
+def conviction_flag(p_up: float, backtest: dict | None, threshold: float = CONVICTION_THRESHOLD) -> dict:
+    """Is today's pre-open call a high-conviction one, and how did such calls do in the 10-year backtest?"""
+    high = abs(p_up - 0.5) >= threshold - 0.5
+    bt = ((backtest or {}).get("results", {}).get("pre_open_same_session", {}) or {}).get("conviction")
+    out = {"high": bool(high), "threshold": threshold, "p_up": p_up, "backtest": bt}
+    side = "up" if p_up > 0.5 else "down"
+    if bt and bt.get("all", {}).get("days"):
+        a, d, h = bt["all"], bt["dev"], bt["holdout"]
+        stats = (f"in the 10-year backtest such calls were right {100 * a['hit_rate']:.0f}% of the time "
+                 f"({100 * d['hit_rate']:.0f}% in 2016–21, {100 * h['hit_rate']:.0f}% in 2021–26), on about "
+                 f"{100 * a['share_of_days']:.0f}% of days")
+        caveat = (f"Most of that is the overnight gap: from the open to the close such days went the called way only "
+                  f"{100 * a['open_to_close_hit_rate']:.0f}% of the time, so a position opened at 09:15 does not "
+                  "inherit this hit rate.")
+    else:
+        stats, caveat = "the backtest summary is unavailable", ""
+    if high:
+        out["read"] = (f"High-conviction pre-open call: {side} (P(up) {100 * p_up:.0f}%, beyond the "
+                       f"{100 * threshold:.0f}/{100 * (1 - threshold):.0f}% threshold); {stats}. {caveat}").strip()
+    else:
+        out["read"] = (f"Not a high-conviction day (P(up) {100 * p_up:.0f}%, inside {100 * (1 - threshold):.0f}–"
+                       f"{100 * threshold:.0f}%). High-conviction calls: {stats}.")
+    return out
+
+
 def forecast_and_simulate(wf, ctx: dict, cfg: EngineConfig, seed: int) -> dict:
     R, fm, F = wf.records, wf.fitted, wf.frame
     L = R.iloc[-1]
@@ -255,6 +280,8 @@ def forecast_and_simulate(wf, ctx: dict, cfg: EngineConfig, seed: int) -> dict:
                            call_vs_spot=(mode == "live"))
     sess2 = _session_block("Session 2", ctx["session2"], meth2, c0, q2, p2c, float(L["mu1"] + L["mu2"]),
                            float(math.sqrt(L["sigma1"] ** 2 + L["sigma2"] ** 2)), sims[1], spot)
+    if have_pre and mode == "pre_open":
+        sess1["conviction"] = conviction_flag(float(L["p_up_pre"]), load_backtest_summary())
     sess2["p_up_session_only"] = p2
     sess2["direction_call_session_only"] = ("Up" if p2 >= 0.55 else "Down" if p2 <= 0.45 else "No edge (≈ coin-flip)")
     # path-wise extremes over both sessions

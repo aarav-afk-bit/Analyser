@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-12-18 15:32 IST",
+  "generated_at": "2026-12-18 16:14 IST",
   "refit_every": 20,
   "warmup": 750,
   "data_note": "Yahoo Finance daily bars (realdata_asia CSV cache); NIFTY 2007-09-17\u21922026-12-16 (4721 sessions), India VIX, S&P 500, Nasdaq, USD/INR, Brent, Nikkei 225 and Hang Seng opening gaps. Prices are index levels (no dividends).",
@@ -1210,7 +1210,40 @@
     ]
    },
    "gap_follow_baseline_hit_rate": 0.497769,
-   "gap_fill_variant_hit_rate": 0.51927
+   "gap_fill_variant_hit_rate": 0.51927,
+   "conviction": {
+    "threshold": 0.7,
+    "all": {
+     "days": 566,
+     "share_of_days": 0.229615,
+     "hit_rate": 0.761484,
+     "hit_ci95": [
+      0.724685,
+      0.794758
+     ],
+     "open_to_close_hit_rate": 0.519435
+    },
+    "dev": {
+     "days": 291,
+     "share_of_days": 0.236201,
+     "hit_rate": 0.769759,
+     "hit_ci95": [
+      0.718062,
+      0.814427
+     ],
+     "open_to_close_hit_rate": 0.560137
+    },
+    "holdout": {
+     "days": 275,
+     "share_of_days": 0.223033,
+     "hit_rate": 0.752727,
+     "hit_ci95": [
+      0.698487,
+      0.800004
+     ],
+     "open_to_close_hit_rate": 0.476364
+    }
+   }
   },
   "robustness": {
    "pesaran_timmermann": {

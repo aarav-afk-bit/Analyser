@@ -252,6 +252,17 @@
    "decision": "not chosen",
    "writeup": "us-session-cues.md",
    "note": "worse on dev"
+  },
+  {
+   "pr": 38,
+   "change": "high-conviction label for pre-open calls (P(up) ≥ 70% or ≤ 30%)",
+   "protocol": "dev/holdout",
+   "metric": "hit rate ≥ 75% on the flagged days",
+   "dev_p": null,
+   "holdout_p": null,
+   "decision": "adopted as a label (no model change)",
+   "writeup": "high-conviction.md",
+   "note": "dev 77.0% on 23.6% of days, holdout 75.3% on 22.3% (CI 69.8–80.0%); open→close 51.9% on the same days"
   }
  ]
 }

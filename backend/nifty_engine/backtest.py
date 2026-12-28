@@ -407,5 +407,35 @@ def full_evaluation(R: pd.DataFrame, F: pd.DataFrame) -> dict:
         okg = okp & np.isfinite(gf)
         res["pre_open_same_session"]["gap_fill_variant_hit_rate"] = float(
             (np.sign(gf[okg]) == np.sign(intr[okg])).mean())
+    if "pre_open_same_session" in res:
+        res["pre_open_same_session"]["conviction"] = conviction_block(R)
     res["robustness"] = rigour_block(R[ok1].reset_index(drop=True), res["models"])
     return res
+
+
+# Pre-open calls this confident or more are "high conviction". 0.70 was the first threshold whose hit rate
+# cleared 75% on the dev half (2016–21); the holdout half (2021–26) was checked once afterwards
+# (backtest/experiments/high-conviction.md).
+CONVICTION_THRESHOLD = 0.70
+
+
+def conviction_block(R: pd.DataFrame, threshold: float = CONVICTION_THRESHOLD) -> dict:
+    """Pre-open direction hit rate on the days the engine is confident (P(up) ≥ threshold or ≤ 1 − threshold),
+    per half of the window, with the open→close hit rate on those same days: the part a trade placed at the
+    open could capture."""
+    p = R["p_up_pre"].to_numpy(dtype=float)
+    r1 = R["r1"].to_numpy(dtype=float)
+    oc = np.log(R["close1"] / R["open1"]).to_numpy(dtype=float)
+    ok = np.isfinite(p) & np.isfinite(r1)
+    idx = np.where(ok)[0]
+    h = len(idx) // 2
+    out = {"threshold": threshold}
+    for name, ii in (("all", idx), ("dev", idx[:h]), ("holdout", idx[h:])):
+        sel = ii[np.abs(p[ii] - 0.5) >= threshold - 0.5]
+        n = len(sel)
+        k = int(((p[sel] > 0.5) == (r1[sel] > 0)).sum()) if n else 0
+        ko = int(((p[sel] > 0.5) == (oc[sel] > 0)).sum()) if n else 0
+        out[name] = {"days": n, "share_of_days": n / len(ii) if len(ii) else float("nan"),
+                     "hit_rate": k / n if n else float("nan"), "hit_ci95": wilson(k, n),
+                     "open_to_close_hit_rate": ko / n if n else float("nan")}
+    return out

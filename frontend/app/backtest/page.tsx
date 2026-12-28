@@ -51,6 +51,20 @@ export default function BacktestPage() {
               <Stat label="AUC" value={fmt(pre?.direction?.auc, 3)} />
               <Stat label="Brier skill" value={`${fmt((pre?.direction?.brier_skill ?? NaN) * 100, 2)}%`} />
               <Stat label="Gap direction" value={prob(res?.gap_model?.direction_hit_rate, 1)} />
+              {pre?.conviction?.all?.days ? (
+                <>
+                  <Stat
+                    label={`High-conviction days (P ≥ ${Math.round(pre.conviction.threshold * 100)}% / ≤ ${Math.round((1 - pre.conviction.threshold) * 100)}%)`}
+                    value={`${prob(pre.conviction.all.hit_rate, 1)} on ${prob(pre.conviction.all.share_of_days, 0)} of days`}
+                    tone="bull"
+                  />
+                  <Stat label="… 2016–21 / 2021–26" value={`${prob(pre.conviction.dev.hit_rate, 1)} / ${prob(pre.conviction.holdout.hit_rate, 1)}`} />
+                  <Stat label="… open → close on those days" value={prob(pre.conviction.all.open_to_close_hit_rate, 1)} tone="bear" />
+                  <p className="text-[11px] text-faint mt-2 leading-snug">
+                    The high hit rate is mostly the overnight gap, which has already happened at 09:15; from the open the edge is close to a coin flip.
+                  </p>
+                </>
+              ) : null}
             </Panel>
             <Panel title="Range calibration" eyebrow="EOD close bands">
               {["50%", "68%", "80%", "90%"].map((k) => (

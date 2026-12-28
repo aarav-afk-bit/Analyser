@@ -1,6 +1,6 @@
 # NIFTY 50 Engine — 10-Year Walk-Forward Backtest
 
-*Generated 2026-12-18 15:32 IST from real NIFTY 50 daily data (Yahoo Finance `^NSEI`).*
+*Generated 2026-12-18 16:14 IST from real NIFTY 50 daily data (Yahoo Finance `^NSEI`).*
 
 ## How this test was run
 
@@ -26,6 +26,7 @@
 
 - **Next-session direction (forecast after the close): 53.6%** hit rate vs 54.0% for always guessing 'up' (AUC 0.501).
 - **Same-session direction forecast before the open (with overnight global cues): 62.4%** close-vs-previous-close (AUC 0.668). Much of this is the overnight gap, which you cannot trade: from the open to the close the hit rate is 53.2% (gap-continuation baseline 49.8%, always guessing the more common direction 52.5%; AUC 0.522, Brier skill -0.41%) — no usable intraday edge.
+- **High-conviction pre-open calls (P(up) ≥ 70% or ≤ 30%): 76.1%** close-vs-previous-close on 23.0% of days (2016–21 77.0%, 2021–26 75.3%, 95% CI 69.8–80.0%). From the open to the close those days went the called way only 51.9% of the time: the hit rate is mostly the overnight gap.
 - **Opening gap:** direction right 77.0% of days (95% CI 75.3–78.7%); open-price MAE 48.0 pts vs 64.2 pts for 'open = previous close' (DM p = <0.0001).
 - **Ranges:** the 68% / 90% close ranges contained the actual close 66.9% / 89.7% of the time (targets 68% / 90%), average 90% width 446 points.
 
@@ -157,6 +158,14 @@ High-conviction subsets:
 | P(up) at least 8pp from 50% | 696 | 28.2% | 55.2% | 51.5–58.8% |
 
 Open→close baselines: following the gap direction was right 49.8%; the discarded 'gap fully fills' variant was right 51.9% (sign of its expected move vs the actual move; the first run scored it from probabilities and reported 49.7% — the small gap is how days with a zero expected move are counted).
+
+**High-conviction calls** (P(up) ≥ 70% or ≤ 30%; threshold chosen on 2016–21 as the first to clear 75%, then checked once on 2021–26):
+
+| period | days | share of days | hit rate (close vs prev. close) | 95% CI | open → close hit rate |
+|---|---|---|---|---|---|
+| 2016–21 (chosen here) | 291 | 23.6% | 77.0% | 71.8–81.4% | 56.0% |
+| 2021–26 (checked once) | 275 | 22.3% | 75.3% | 69.8–80.0% | 47.6% |
+| all | 566 | 23.0% | 76.1% | 72.5–79.5% | 51.9% |
 
 #### Close distribution
 
